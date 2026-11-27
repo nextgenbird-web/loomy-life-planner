@@ -1,0 +1,1461 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>Loomy Life Planner</title>
+    <!--
+      LOOMY LIFE PLANNER — self-hostable static web app.
+      One file: HTML + CSS + JS. No backend, no build step.
+      Host it anywhere static (GitHub Pages, Cloudflare Pages, Netlify,
+      or just open the file). All data is stored in this browser's
+      localStorage under the key "loomy-planner-v1".
+      Use Settings → Export backup to move your data to another device.
+    -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <style>
+      /* ============ PALETTE & THEME ============ */
+      :root{
+        --cream:#FAF6EF; --beige:#E8DDD0; --beige-soft:#F1E9DE; --taupe:#B8A99A;
+        --brown:#8A6D5A; --cocoa:#3E2F26; --sage:#A8BFA5; --sage-deep:#7D9B7A;
+        --bg:#FAF6EF; --surface:#FFFDF9; --surface-2:#F1E9DE; --ink:#3E2F26;
+        --ink-soft:#6E5B4D; --line:#E3D7C6; --accent:#8A6D5A; --accent-ink:#FFFDF9;
+        --sage-bg:#E4EDDF; --danger:#B4552D; --danger-bg:#F7E3D8;
+        --warn:#9A6B1F; --warn-bg:#F6ECD4;
+        --shadow:0 2px 10px rgba(62,47,38,.08);
+        --radius:14px;
+      }
+      html[data-theme="dark"]{
+        --bg:#2A2019; --surface:#3A2D23; --surface-2:#463629;
+        --ink:#F3EADF; --ink-soft:#CBBBA6; --line:#57453A; --accent:#C8A98E;
+        --accent-ink:#2A2019; --sage-bg:#3C4A38; --danger:#E08A63; --danger-bg:#54382A;
+        --warn:#E3C078; --warn-bg:#54462A; --shadow:0 2px 10px rgba(0,0,0,.35);
+        --beige-soft:#463629;
+      }
+      *{box-sizing:border-box}
+      html,body{margin:0;padding:0}
+      body{
+        font-family:"Inter",-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+        background:var(--bg); color:var(--ink); line-height:1.5; font-size:15px;
+      }
+      h1,h2,h3,.serif{font-family:"Playfair Display",Georgia,"Times New Roman",serif}
+      h1{font-size:1.9rem;margin:.2rem 0 .4rem;font-weight:600}
+      h2{font-size:1.35rem;margin:0 0 .6rem;font-weight:600}
+      h3{font-size:1.05rem;margin:0 0 .4rem;font-weight:600}
+      p{margin:.3rem 0}
+      a{color:var(--brown)}
+      html[data-theme="dark"] a{color:var(--sage)}
+      button,[role="button"],select,summary,input:not([type="checkbox"],[type="radio"]){min-height:2.5rem}
+      button{font:inherit;cursor:pointer}
+      :focus-visible{outline:2px solid var(--sage-deep);outline-offset:2px;border-radius:6px}
+      .muted{color:var(--ink-soft)} .small{font-size:.85rem}
+      .danger-text{color:var(--danger)}
+
+      /* ============ LAYOUT ============ */
+      .app{display:flex;min-height:100vh}
+      .sidebar{
+        width:236px;flex:0 0 236px;background:var(--surface);border-right:1px solid var(--line);
+        padding:1.1rem .8rem;position:sticky;top:0;height:100vh;overflow-y:auto;
+        display:flex;flex-direction:column;gap:.4rem;
+      }
+      .brand{font-family:"Playfair Display",Georgia,serif;font-size:1.45rem;font-weight:700;padding:.2rem .6rem .1rem}
+      .brand-sub{font-size:.78rem;color:var(--ink-soft);padding:0 .6rem .8rem}
+      .arch{border-radius:999px 999px 14px 14px;background:linear-gradient(180deg,var(--beige),var(--sage-bg));
+        height:64px;margin:0 .4rem .9rem;display:flex;align-items:flex-end;justify-content:center;padding-bottom:.45rem;font-size:1.3rem}
+      .nav{display:flex;flex-direction:column;gap:2px}
+      .nav button{
+        display:flex;align-items:center;gap:.55rem;text-align:left;background:none;border:0;
+        padding:.5rem .6rem;border-radius:10px;color:var(--ink);font-size:.95rem;width:100%;
+      }
+      .nav button:hover{background:var(--surface-2)}
+      .nav button.active{background:var(--beige-soft);font-weight:600;box-shadow:inset 3px 0 0 var(--sage-deep)}
+      .side-foot{margin-top:auto;padding:.6rem;font-size:.78rem;color:var(--ink-soft)}
+      .main{flex:1;min-width:0;padding:1.4rem clamp(.9rem,3vw,2.2rem) 3rem;max-width:1060px;margin:0 auto;width:100%}
+      .topbar{display:none}
+      .view{display:none}
+      .view.active{display:block}
+
+      /* ============ COMPONENTS ============ */
+      .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:1rem 1.1rem;box-shadow:var(--shadow)}
+      .grid{display:grid;gap:1rem}
+      .grid-2{grid-template-columns:1fr 1fr}
+      .grid-3{grid-template-columns:repeat(3,1fr)}
+      .row{display:flex;gap:.6rem;align-items:center;flex-wrap:wrap}
+      .row-between{display:flex;gap:.6rem;align-items:center;justify-content:space-between;flex-wrap:wrap}
+      .btn{
+        background:var(--accent);color:var(--accent-ink);border:1px solid var(--accent);
+        border-radius:10px;padding:.45rem .95rem;font-weight:600;font-size:.92rem;
+        display:inline-flex;align-items:center;gap:.4rem;justify-content:center;
+      }
+      .btn:hover{filter:brightness(1.07)}
+      .btn.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+      .btn.sage{background:var(--sage-deep);border-color:var(--sage-deep);color:#FFFDF9}
+      .btn.danger{background:transparent;color:var(--danger);border-color:var(--danger)}
+      .btn.sm{min-height:2.25rem;padding:.25rem .7rem;font-size:.85rem}
+      .icon-btn{background:none;border:1px solid transparent;border-radius:8px;padding:.3rem .5rem;color:var(--ink-soft);min-width:2.5rem}
+      .icon-btn:hover{background:var(--surface-2);color:var(--ink)}
+      .pill{display:inline-block;padding:.08rem .55rem;border-radius:999px;font-size:.75rem;font-weight:600;background:var(--surface-2);color:var(--ink-soft)}
+      .pill.high{background:var(--danger-bg);color:var(--danger)}
+      .pill.med{background:var(--warn-bg);color:var(--warn)}
+      .pill.low{background:var(--sage-bg);color:var(--sage-deep)}
+      html[data-theme="dark"] .pill.low{color:var(--sage)}
+      .pill.done{background:var(--sage-bg);color:var(--sage-deep)}
+      .bar{height:10px;background:var(--surface-2);border-radius:999px;overflow:hidden}
+      .bar>div{height:100%;background:var(--sage-deep);border-radius:999px;transition:width .25s}
+      .bar.over>div{background:var(--danger)}
+      .list{display:flex;flex-direction:column;gap:.5rem}
+      .item{
+        display:flex;gap:.6rem;align-items:flex-start;background:var(--surface);
+        border:1px solid var(--line);border-radius:12px;padding:.65rem .8rem;
+      }
+      .item .grow{flex:1;min-width:0}
+      .item .title{font-weight:600;word-break:break-word}
+      .item.done .title{text-decoration:line-through;color:var(--ink-soft)}
+      .empty{border:1.5px dashed var(--taupe);border-radius:12px;padding:1.1rem;text-align:center;color:var(--ink-soft);background:var(--surface)}
+      .banner{
+        background:var(--sage-bg);border:1px solid var(--sage);border-radius:12px;
+        padding:.7rem 1rem;display:flex;gap:.7rem;align-items:center;justify-content:space-between;margin-bottom:1rem;
+      }
+      input[type="text"],input[type="number"],input[type="date"],input[type="url"],input[type="search"],select,textarea{
+        font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);
+        border-radius:9px;padding:.45rem .6rem;width:100%;
+      }
+      textarea{min-height:5.5rem;resize:vertical}
+      input[type="checkbox"]{width:1.3rem;height:1.3rem;accent-color:var(--sage-deep);flex:0 0 auto;margin-top:.15rem}
+      input[type="range"]{width:100%;accent-color:var(--sage-deep)}
+      label.field{display:block;margin-bottom:.8rem}
+      label.field>span{display:block;font-size:.83rem;font-weight:600;margin-bottom:.3rem;color:var(--ink-soft)}
+      .filters{display:flex;gap:.45rem;flex-wrap:wrap;margin:.7rem 0 1rem}
+      .filters button{background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:.3rem .85rem;font-size:.88rem;color:var(--ink)}
+      .filters button.active{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600}
+      .quote{font-family:"Playfair Display",Georgia,serif;font-style:italic;font-size:1.15rem}
+      .clock{font-variant-numeric:tabular-nums}
+      .quick-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:.7rem}
+      .quick-grid button{
+        background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:.8rem .4rem;
+        font-weight:600;color:var(--ink);box-shadow:var(--shadow);
+      }
+      .quick-grid button:hover{border-color:var(--sage-deep)}
+      .link-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:.7rem}
+      .link-grid button{
+        background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:.85rem;
+        text-align:left;font-weight:600;color:var(--ink);
+      }
+      .link-grid button:hover{border-color:var(--sage-deep)}
+      /* week / month planner */
+      .week-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:.55rem}
+      .day-col{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:.55rem;min-height:110px}
+      .day-col.today{border-color:var(--sage-deep);box-shadow:inset 0 0 0 1px var(--sage-deep)}
+      .day-col h4{margin:0 0 .4rem;font-size:.8rem;color:var(--ink-soft);font-weight:600}
+      .day-task{font-size:.78rem;background:var(--surface-2);border-radius:7px;padding:.25rem .4rem;margin-bottom:.3rem;word-break:break-word}
+      .day-task.done{text-decoration:line-through;opacity:.65}
+      .month-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:.4rem}
+      .month-cell{
+        background:var(--surface);border:1px solid var(--line);border-radius:10px;min-height:64px;
+        padding:.35rem .45rem;text-align:left;color:var(--ink);width:100%;
+      }
+      .month-cell.dim{opacity:.4}
+      .month-cell.today{border-color:var(--sage-deep);box-shadow:inset 0 0 0 1px var(--sage-deep)}
+      .month-cell.sel{background:var(--sage-bg)}
+      .month-cell .n{font-weight:600;font-size:.85rem}
+      .month-cell .c{font-size:.72rem;color:var(--ink-soft)}
+      /* habits */
+      .habit-grid{border-collapse:collapse;width:100%}
+      .habit-grid th,.habit-grid td{border:1px solid var(--line);padding:.35rem;text-align:center;font-size:.82rem}
+      .habit-grid th{background:var(--surface-2);font-weight:600}
+      .habit-grid td button{width:100%;min-height:2.5rem;background:none;border:0;font-size:1rem;color:var(--ink)}
+      .habit-grid td.on{background:var(--sage-bg)}
+      .streak{font-weight:700;color:var(--sage-deep)}
+      html[data-theme="dark"] .streak{color:var(--sage)}
+      /* finance bars */
+      .catbar{display:grid;grid-template-columns:110px 1fr 76px;gap:.6rem;align-items:center;margin-bottom:.5rem;font-size:.88rem}
+      .stat-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:.8rem}
+      .stat{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:.8rem;box-shadow:var(--shadow)}
+      .stat .v{font-family:"Playfair Display",Georgia,serif;font-size:1.4rem;font-weight:700}
+      .stat .k{font-size:.78rem;color:var(--ink-soft)}
+      /* health strip */
+      .strip{display:grid;grid-template-columns:repeat(7,1fr);gap:.5rem}
+      .strip .d{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:.5rem;text-align:center;font-size:.78rem}
+      .mini-bar{height:6px;background:var(--surface-2);border-radius:99px;overflow:hidden;margin-top:.25rem}
+      .mini-bar>div{height:100%;background:var(--sage-deep)}
+      .stepper{display:inline-flex;align-items:center;gap:.5rem}
+      .stepper button{width:2.5rem;border:1px solid var(--line);background:var(--surface);border-radius:9px;font-size:1.05rem;color:var(--ink)}
+      /* vision board */
+      .vision{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:.8rem}
+      .vision .vcard{border-radius:60px 60px 14px 14px;padding:1.2rem .8rem 1rem;text-align:center;border:1px solid var(--line);min-height:150px;display:flex;flex-direction:column;justify-content:flex-end;gap:.2rem;overflow:hidden}
+      .vision .vcard img{width:100%;height:80px;object-fit:cover;border-radius:8px}
+      .vision .emoji{font-size:1.9rem}
+      /* modal + toast */
+      .overlay{position:fixed;inset:0;background:rgba(42,32,25,.5);display:none;align-items:flex-start;justify-content:center;padding:1rem;z-index:60;overflow-y:auto}
+      .overlay.open{display:flex}
+      .modal{background:var(--surface);color:var(--ink);border-radius:16px;max-width:520px;width:100%;padding:1.3rem;margin:auto;box-shadow:0 12px 40px rgba(0,0,0,.25)}
+      .modal h2{margin-top:0}
+      .toast{
+        position:fixed;left:50%;bottom:1.2rem;transform:translateX(-50%) translateY(20px);
+        background:var(--cocoa);color:#FAF6EF;padding:.65rem 1.1rem;border-radius:999px;
+        opacity:0;pointer-events:none;transition:.25s;z-index:80;font-size:.92rem;max-width:92vw;text-align:center;
+      }
+      .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+      .tagchip{background:var(--sage-bg);border-radius:999px;padding:.05rem .5rem;font-size:.75rem}
+      .divider{border:0;border-top:1px solid var(--line);margin:1.1rem 0}
+      .section-head{display:flex;align-items:flex-end;justify-content:space-between;gap:.8rem;flex-wrap:wrap;margin-bottom:1rem}
+      .print-area{display:none}
+
+      /* ============ RESPONSIVE ============ */
+      @media (max-width:900px){
+        .grid-3{grid-template-columns:1fr 1fr}
+        .stat-grid{grid-template-columns:1fr 1fr}
+        .quick-grid{grid-template-columns:1fr 1fr}
+      }
+      @media (max-width:820px){
+        .app{flex-direction:column}
+        .sidebar{
+          width:100%;flex:none;height:auto;position:sticky;top:0;z-index:40;
+          border-right:0;border-bottom:1px solid var(--line);padding:.6rem .7rem .5rem;
+        }
+        .arch,.brand-sub,.side-foot{display:none}
+        .brand{font-size:1.2rem;padding:.1rem .2rem .4rem}
+        .nav{flex-direction:row;overflow-x:auto;padding-bottom:.3rem;-webkit-overflow-scrolling:touch}
+        .nav button{white-space:nowrap;width:auto;padding:.5rem .7rem}
+        .nav button.active{box-shadow:inset 0 -3px 0 var(--sage-deep)}
+        .main{padding:1rem .85rem 3rem}
+        .grid-2,.grid-3{grid-template-columns:1fr}
+        .week-grid{grid-template-columns:1fr}
+        .day-col{min-height:0}
+        .link-grid{grid-template-columns:1fr 1fr}
+        .month-cell{min-height:52px}
+        .catbar{grid-template-columns:86px 1fr 64px}
+      }
+
+      /* ============ PRINT ============ */
+      @media print{
+        @page{margin:14mm}
+        body{background:#fff !important}
+        .app,.toast,.overlay{display:none !important}
+        .print-area{display:block !important;color:#222;font-size:12pt}
+        .print-area h1{font-size:20pt;color:#3E2F26}
+        .print-area h2{font-size:14pt;color:#3E2F26;border-bottom:2px solid #A8BFA5;padding-bottom:4pt}
+        .print-area table{border-collapse:collapse;width:100%;margin:8pt 0}
+        .print-area th,.print-area td{border:1px solid #B8A99A;padding:5pt 7pt;text-align:left;font-size:11pt}
+        .print-area th{background:#F1E9DE}
+        .print-area .pbar{height:8pt;background:#eee;border-radius:99px}
+        .print-area .pbar>div{height:100%;background:#7D9B7A;border-radius:99px}
+        .print-area .check{width:14pt;height:14pt;border:1.5pt solid #8A6D5A;border-radius:3pt;display:inline-block;vertical-align:middle}
+        .print-area .check.on{background:#A8BFA5}
+      }
+    </style>
+  </head>
+  <body>
+    <div class="app">
+      <!-- ============ SIDEBAR / MOBILE NAV ============ -->
+      <aside class="sidebar">
+        <div class="brand">🌿 Loomy</div>
+        <div class="brand-sub">Ultimate Life Planner</div>
+        <div class="arch" aria-hidden="true">🌸</div>
+        <nav class="nav" id="nav" aria-label="Planner sections"></nav>
+        <div class="side-foot">
+          <button class="btn ghost sm" id="themeBtn" type="button">🌙 Dark mode</button>
+        </div>
+      </aside>
+
+      <!-- ============ MAIN ============ -->
+      <main class="main" id="main">
+        <div id="banner"></div>
+        <section class="view" id="view-dashboard"></section>
+        <section class="view" id="view-planner"></section>
+        <section class="view" id="view-tasks"></section>
+        <section class="view" id="view-habits"></section>
+        <section class="view" id="view-goals"></section>
+        <section class="view" id="view-finance"></section>
+        <section class="view" id="view-health"></section>
+        <section class="view" id="view-learning"></section>
+        <section class="view" id="view-routines"></section>
+        <section class="view" id="view-journal"></section>
+        <section class="view" id="view-brain"></section>
+        <section class="view" id="view-settings"></section>
+        <footer class="muted small" style="margin-top:2.5rem;text-align:center">
+          Loomy Life Planner — your data stays in your browser.
+        </footer>
+      </main>
+    </div>
+
+    <!-- Modal + toast + print -->
+    <div class="overlay" id="overlay"><div class="modal" id="modal" role="dialog" aria-modal="true"></div></div>
+    <div class="toast" id="toast" role="status"></div>
+    <div class="print-area" id="printArea"></div>
+    <input type="file" id="importFile" accept="application/json,.json" hidden />
+
+    <script>
+    "use strict";
+    /* ================================================================
+       LOOMY LIFE PLANNER — application code
+       Sections: 1 Helpers · 2 State & seed · 3 Persistence ·
+       4 UI shell (nav/modal/toast) · 5 Forms · 6–16 Views ·
+       17 Print · 18 Init
+       ================================================================ */
+
+    /* ---------- 1. HELPERS ---------- */
+    const $  = (s, r) => (r||document).querySelector(s);
+    const $$ = (s, r) => Array.from((r||document).querySelectorAll(s));
+    const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    const esc = (s) => String(s == null ? "" : s)
+      .replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")
+      .replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+    // Local-timezone date helpers (avoid UTC off-by-one)
+    const pad = (n) => String(n).padStart(2, "0");
+    const dstr = (d) => d.getFullYear() + "-" + pad(d.getMonth()+1) + "-" + pad(d.getDate());
+    const todayStr = () => dstr(new Date());
+    const parseD = (s) => { const p = String(s||"").split("-").map(Number); return new Date(p[0]||2000, (p[1]||1)-1, p[2]||1); };
+    const addDays = (s, n) => { const d = parseD(s); d.setDate(d.getDate()+n); return dstr(d); };
+    const fmtDate = (s) => { if(!s) return "—"; return parseD(s).toLocaleDateString(undefined, {weekday:"short", day:"numeric", month:"short"}); };
+    const fmtDateLong = (s) => parseD(s).toLocaleDateString(undefined, {weekday:"long", day:"numeric", month:"long", year:"numeric"});
+    const monthKey = (s) => String(s||"").slice(0,7);
+    const thisMonth = () => todayStr().slice(0,7);
+    const money = (n) => {
+      const c = (state && state.settings.currency) || "$";
+      const v = Math.round((Number(n)||0) * 100) / 100;
+      return c + v.toLocaleString(undefined, {minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2});
+    };
+    const pct = (a, b) => b > 0 ? Math.min(100, Math.round((a / b) * 100)) : 0;
+    function toast(msg){
+      const t = $("#toast"); t.textContent = msg; t.classList.add("show");
+      clearTimeout(toast._h); toast._h = setTimeout(() => t.classList.remove("show"), 2400);
+    }
+    function barHTML(done, total, over){
+      const p = pct(done, total);
+      return '<div class="bar' + (over ? " over" : "") + '"><div style="width:' + p + '%"></div></div>';
+    }
+
+    /* ---------- 2. STATE & SEED DATA ---------- */
+    const LS_KEY = "loomy-planner-v1";
+    const QUOTES = [
+      "Small steps, taken daily, become a life you love.",
+      "You do not have to do everything. Just the next right thing.",
+      "A calm plan beats a perfect plan.",
+      "What gets written down gets done.",
+      "Rest is part of the work.",
+      "Begin before you feel ready.",
+      "Your future self is watching what you do today.",
+      "Slow progress is still progress.",
+      "Make it easy to do the good thing.",
+      "One page, one day, one small win at a time.",
+      "Attention is the rarest form of generosity — spend it well.",
+      "Done is a beautiful word."
+    ];
+    const HABIT_DEFAULTS = ["Water 2L","Move 20 min","Read 10 pages","Mindful 5 min","Eat well","In bed by 11","No phone 1 hr","Tidy 10 min"];
+    const AREAS = ["Personal","Work","Health","Money","Home","Learning","Relationships","Creative"];
+    const CATEGORIES_DEFAULT = ["Groceries","Transport","Eating Out","Subscriptions","Home","Health","Fun","Other"];
+
+    function seedState(){
+      const t = todayStr();
+      const P = (name, status, area, dueOff) => ({ id: uid()+Math.random(), name, status, area, due: addDays(t, dueOff) });
+      const projects = [
+        P("Kitchen refresh", "Active", "Home", 21),
+        P("Portfolio update", "Active", "Work", 10),
+        P("Spring 5K training", "Active", "Health", 35)
+      ];
+      const T = (title, status, priority, dueOff, pi) => ({ id: uid()+Math.random(), title, status, priority, due: addDays(t, dueOff), projectId: pi != null ? projects[pi].id : "" });
+      const tasks = [
+        T("Book dentist appointment", "To Do", "High", 0, null),
+        T("Reply to client email about the brief", "Doing", "High", 0, 1),
+        T("Order paint samples for the kitchen", "To Do", "Medium", 0, 0),
+        T("Submit expense report", "To Do", "High", -1, 1),
+        T("Easy 3 km run", "Done", "Medium", -1, 2),
+        T("Water the plants", "Done", "Low", 0, null),
+        T("Draft new About page copy", "To Do", "Medium", 2, 1),
+        T("Meal plan for next week", "To Do", "Low", 4, null)
+      ];
+      const habits = HABIT_DEFAULTS.map(name => ({ id: uid()+Math.random(), name }));
+      const habitLog = {};
+      // deterministic-ish partial ticks for the last 7 days
+      const pattern = [1,1,0,1,1,0,1, 1,0,1,1,0,1,1, 0,1,1,1,0,1,0, 1,1,1,0,1,0,1,
+                       0,1,0,1,1,1,0, 1,0,1,0,1,1,1, 1,1,0,1,0,1,0, 0,0,1,1,1,0,1];
+      for (let d = 6; d >= 0; d--){
+        const day = addDays(t, -d); habitLog[day] = {};
+        habits.forEach((h, i) => { if (pattern[(6-d)*8 + i]) habitLog[day][h.id] = true; });
+      }
+      const G = (title, type, area, targetOff, progress, emoji, color, miles) => ({
+        id: uid()+Math.random(), title, type, area, target: addDays(t, targetOff), progress, emoji, color, imageUrl: "",
+        milestones: miles.map(m => ({ id: uid()+Math.random(), text: m[0], done: !!m[1] }))
+      });
+      const goals = [
+        G("Run a 5K without stopping", "Yearly", "Health", 120, 45, "🏃", "#E4EDDF",
+          [["Run 1 km comfortably",1],["Run 3 km without stopping",1],["Complete a timed 5K",0],["Sign up for a fun run",0]]),
+        G("Save an emergency fund", "Yearly", "Money", 200, 38, "🌱", "#F1E9DE",
+          [["Open a separate savings account",1],["Save the first month of expenses",1],["Reach half the target",0],["Reach the full target",0]]),
+        G("Read 12 books this year", "Yearly", "Learning", 240, 25, "📚", "#E8DDD0",
+          [["Finish book 1–3",1],["Finish book 4–6",0],["Finish book 7–9",0],["Finish book 10–12",0]]),
+        G("Launch the kitchen refresh", "Quarterly", "Home", 60, 60, "🏡", "#E4EDDF",
+          [["Choose a colour palette",1],["Order paint and handles",1],["Paint the cabinets",0],["Style and photograph the result",0]])
+      ];
+      const categories = [
+        { id: uid()+Math.random(), name: "Groceries", limit: 400 },
+        { id: uid()+Math.random(), name: "Transport", limit: 150 },
+        { id: uid()+Math.random(), name: "Eating Out", limit: 120 },
+        { id: uid()+Math.random(), name: "Subscriptions", limit: 60 },
+        { id: uid()+Math.random(), name: "Home", limit: 200 }
+      ];
+      const cat = (n) => categories.find(c => c.name === n).id;
+      const savingsGoals = [
+        { id: uid()+Math.random(), name: "Emergency fund", target: 3000, savedManual: 900, targetDate: addDays(t, 200) },
+        { id: uid()+Math.random(), name: "Weekend trip", target: 600, savedManual: 150, targetDate: addDays(t, 75) }
+      ];
+      const TX = (title, type, amount, dayOff, catName, sg) => ({ id: uid()+Math.random(), title, type, amount, date: addDays(t, Math.max(dayOff, -(parseD(t).getDate() - 1))), categoryId: catName ? cat(catName) : "", savingsGoalId: sg || "" });
+      const transactions = [
+        TX("Monthly salary", "Income", 2850, -2, null),
+        TX("Weekly shop — market", "Expense", 86.40, -1, "Groceries"),
+        TX("Weekly shop — supermarket", "Expense", 112.75, -6, "Groceries"),
+        TX("Bus pass top-up", "Expense", 45, -3, "Transport"),
+        TX("Coffee with Sam", "Expense", 14.50, -2, "Eating Out"),
+        TX("Dinner out — noodle bar", "Expense", 38, -5, "Eating Out"),
+        TX("Music streaming", "Expense", 11.99, -4, "Subscriptions"),
+        TX("Cloud storage", "Expense", 2.99, -4, "Subscriptions"),
+        TX("Paint samples", "Expense", 24, -1, "Home"),
+        TX("Move to emergency fund", "Savings", 250, -2, null, savingsGoals[0].id),
+        TX("Move to trip fund", "Savings", 60, -3, null, savingsGoals[1].id)
+      ];
+      const healthLog = {};
+      const workouts = ["Walk","Yoga","Strength","Run","Rest","Walk","Stretch"];
+      for (let d = 6; d >= 0; d--){
+        healthLog[addDays(t, -d)] = {
+          workout: workouts[6-d], duration: [30,25,40,20,0,35,15][6-d],
+          water: [6,7,5,8,4,7,3][6-d], sleep: [7.5,7,6.5,8,7,7.5,6][6-d],
+          mood: ["Good","Great","Okay","Good","Okay","Great","Okay"][6-d],
+          energy: ["Medium","High","Medium","High","Low","High","Medium"][6-d]
+        };
+      }
+      const meals = [
+        { id: uid(), date: t, slot: "Breakfast", text: "Oats with berries and honey" },
+        { id: uid(), date: t, slot: "Lunch", text: "Tomato soup + sourdough" },
+        { id: uid(), date: t, slot: "Dinner", text: "Lemon herb chicken with greens" },
+        { id: uid(), date: addDays(t,1), slot: "Breakfast", text: "Greek yoghurt and granola" },
+        { id: uid(), date: addDays(t,1), slot: "Dinner", text: "Veggie stir-fry with rice noodles" }
+      ];
+      const learning = [
+        { id: uid(), title: "The Design of Everyday Things", type: "Book", status: "Reading", creator: "Don Norman", total: 12, done: 5, link: "" },
+        { id: uid(), title: "JavaScript Basics Course", type: "Course", status: "In Progress", creator: "freeCodeCamp", total: 40, done: 18, link: "" },
+        { id: uid(), title: "How to build a second brain", type: "Video", status: "Done", creator: "Tiago Forte", total: 1, done: 1, link: "" },
+        { id: uid(), title: "Deep Questions podcast — focus episode", type: "Podcast", status: "Wishlist", creator: "Cal Newport", total: 1, done: 0, link: "" }
+      ];
+      const R = (texts) => ({ steps: texts.map(x => ({ id: uid()+Math.random(), text: x })), checkedDate: "", checked: [] });
+      const routines = {
+        morning: R(["Wake without snoozing","Make the bed","Glass of water","10 minutes of daylight or a walk","Shower and dress","Plan today's Top 3"]),
+        evening: R(["Tidy the kitchen counters","Lay out tomorrow's clothes","Write tomorrow's Top 3","Phone on charge outside the bedroom","Read in bed, lights out by 11"])
+      };
+      const journal = [
+        { id: uid(), date: addDays(t,-2), type: "Gratitude", mood: "Great", gratitude: "Sunshine on the morning walk\nA kind message from an old friend", body: "Felt properly rested for the first time this week." },
+        { id: uid(), date: addDays(t,-1), type: "Daily", mood: "Good", gratitude: "Finished the hard email first thing", body: "Busy but steady day. The kitchen colour samples finally arrived — leaning towards the soft sage." },
+        { id: uid(), date: t, type: "Reflection", mood: "Okay", gratitude: "", body: "Noticed I plan better when the Top 3 is written the night before. Keep that habit." }
+      ];
+      const notes = [
+        { id: uid(), title: "Gift ideas for Mum", type: "Idea", status: "Inbox", tags: "family, gifts", body: "Ceramic mug from the market, gardening book, framed photo of the garden.", link: "", created: addDays(t,-9) },
+        { id: uid(), title: "Pantry staples checklist", type: "Resource", status: "Filed", tags: "home, food", body: "Rice, lentils, tinned tomatoes, oats, olive oil, eggs, frozen peas.", link: "", created: addDays(t,-20) },
+        { id: uid(), title: "\"Attention is the beginning of devotion.\" — Mary Oliver", type: "Quote", status: "Filed", tags: "quotes", body: "", link: "", created: addDays(t,-15) },
+        { id: uid(), title: "App idea: plant watering rota", type: "Idea", status: "Inbox", tags: "projects", body: "Simple shared rota so plants survive holidays.", link: "", created: addDays(t,-2) },
+        { id: uid(), title: "Sourdough starter schedule", type: "Note", status: "Filed", tags: "food, baking", body: "Feed 1:1:1 every 12h at room temp; fridge when away.", link: "", created: addDays(t,-30) },
+        { id: uid(), title: "Books to read next", type: "Resource", status: "Inbox", tags: "reading", body: "The Midnight Library, Project Hail Mary, a Mary Oliver collection.", link: "", created: addDays(t,-12) }
+      ];
+      return {
+        version: 1,
+        settings: { currency: "$", dark: false, bannerDismissed: false, isSample: true },
+        tasks, projects, habits, habitLog, goals, categories, transactions, savingsGoals,
+        healthLog, meals, learning, routines, journal, notes, dailyPlans: {}
+      };
+    }
+    function emptyState(){
+      const s = seedState();
+      return { version: 1,
+        settings: { currency: s.settings.currency, dark: s.settings.dark, bannerDismissed: true, isSample: false },
+        tasks: [], projects: [], habits: HABIT_DEFAULTS.map(n => ({ id: uid(), name: n })), habitLog: {},
+        goals: [], categories: CATEGORIES_DEFAULT.slice(0,5).map(n => ({ id: uid(), name: n, limit: 0 })),
+        transactions: [], savingsGoals: [], healthLog: {}, meals: [], learning: [],
+        routines: { morning: { steps: [], checkedDate: "", checked: [] }, evening: { steps: [], checkedDate: "", checked: [] } },
+        journal: [], notes: [], dailyPlans: {} };
+    }
+
+    /* ---------- 3. PERSISTENCE ---------- */
+    let state = null;
+    function save(){ try { localStorage.setItem(LS_KEY, JSON.stringify(state)); } catch(e){} }
+    function load(){
+      try {
+        const raw = localStorage.getItem(LS_KEY);
+        if (raw){ const parsed = JSON.parse(raw); if (parsed && parsed.version === 1 && Array.isArray(parsed.tasks)) return parsed; }
+      } catch(e){}
+      return null;
+    }
+    state = load() || seedState();
+    save();
+
+    /* ---------- 4. UI SHELL: NAV, MODAL, CONFIRM ---------- */
+    const VIEWS = [
+      ["dashboard","🏠","Dashboard"], ["planner","🗓️","Planner"], ["tasks","✅","Tasks & Projects"],
+      ["habits","🌿","Habits"], ["goals","🎯","Goals & Vision"], ["finance","💰","Finance"],
+      ["health","💪","Health"], ["learning","📚","Learning"], ["routines","🌅","Routines"],
+      ["journal","📔","Journal"], ["brain","🧠","Second Brain"], ["settings","⚙️","Settings & Data"]
+    ];
+    let currentView = "dashboard";
+    function renderNav(){
+      $("#nav").innerHTML = VIEWS.map(v =>
+        '<button type="button" data-nav="' + v[0] + '" class="' + (currentView === v[0] ? "active" : "") + '">' +
+        '<span aria-hidden="true">' + v[1] + '</span> ' + v[2] + '</button>').join("");
+      $$("#nav [data-nav]").forEach(b => b.addEventListener("click", () => showView(b.dataset.nav)));
+    }
+    function showView(name){
+      currentView = name;
+      $$(".view").forEach(s => s.classList.toggle("active", s.id === "view-" + name));
+      renderNav(); RENDER[name](); window.scrollTo({ top: 0 });
+    }
+    function renderBanner(){
+      const b = $("#banner");
+      if (state.settings.isSample && !state.settings.bannerDismissed){
+        b.innerHTML = '<div class="banner"><span>👋 <strong>You\'re viewing sample data</strong> — edit anything, or clear it in Settings &amp; Data.</span>' +
+          '<button class="btn ghost sm" type="button" id="bannerX">Dismiss</button></div>';
+        $("#bannerX").addEventListener("click", () => { state.settings.bannerDismissed = true; save(); renderBanner(); });
+      } else b.innerHTML = "";
+    }
+    function openModal(html){ $("#modal").innerHTML = html; $("#overlay").classList.add("open"); }
+    function closeModal(){ $("#overlay").classList.remove("open"); $("#modal").innerHTML = ""; }
+    $("#overlay").addEventListener("click", (e) => { if (e.target === e.currentTarget) closeModal(); });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeModal(); });
+    function confirmDialog(title, body, okLabel, onOk){
+      openModal('<h2>' + esc(title) + '</h2><p>' + esc(body) + '</p>' +
+        '<div class="row" style="justify-content:flex-end;margin-top:1rem">' +
+        '<button class="btn ghost" type="button" id="cfNo">Cancel</button>' +
+        '<button class="btn danger" type="button" id="cfYes">' + esc(okLabel || "Delete") + '</button></div>');
+      $("#cfNo").addEventListener("click", closeModal);
+      $("#cfYes").addEventListener("click", () => { closeModal(); onOk(); });
+    }
+
+    /* ---------- 5. GENERIC FORM BUILDER ---------- */
+    // fields: {name,label,type:'text|number|date|select|textarea|range|url',options:[[v,l]],value,min,max,step,required,placeholder}
+    function openForm(title, fields, submitLabel, onSubmit){
+      const rows = fields.map(f => {
+        let input = "";
+        const v = f.value == null ? "" : f.value;
+        if (f.type === "select"){
+          input = '<select name="' + f.name + '">' + (f.options||[]).map(o =>
+            '<option value="' + esc(o[0]) + '"' + (String(o[0]) === String(v) ? " selected" : "") + '>' + esc(o[1]) + '</option>').join("") + '</select>';
+        } else if (f.type === "textarea"){
+          input = '<textarea name="' + f.name + '" placeholder="' + esc(f.placeholder||"") + '">' + esc(v) + '</textarea>';
+        } else if (f.type === "range"){
+          input = '<input type="range" name="' + f.name + '" min="0" max="100" step="1" value="' + esc(v) + '" data-range="' + f.name + '" /> <span data-rangeval="' + f.name + '">' + esc(v) + '%</span>';
+        } else {
+          input = '<input type="' + f.type + '" name="' + f.name + '" value="' + esc(v) + '"' +
+            (f.min != null ? ' min="' + f.min + '"' : "") + (f.max != null ? ' max="' + f.max + '"' : "") +
+            (f.step != null ? ' step="' + f.step + '"' : "") + (f.required ? " required" : "") +
+            ' placeholder="' + esc(f.placeholder||"") + '" />';
+        }
+        return '<label class="field"><span>' + esc(f.label) + '</span>' + input + '</label>';
+      }).join("");
+      openModal('<h2>' + esc(title) + '</h2><form id="mform">' + rows +
+        '<div class="row" style="justify-content:flex-end;margin-top:.4rem">' +
+        '<button class="btn ghost" type="button" id="mfCancel">Cancel</button>' +
+        '<button class="btn" type="submit">' + esc(submitLabel || "Save") + '</button></div></form>');
+      $("#mfCancel").addEventListener("click", closeModal);
+      $$("#mform [data-range]").forEach(r => r.addEventListener("input", () => {
+        const lbl = $('#mform [data-rangeval="' + r.dataset.range + '"]');
+        if (lbl) lbl.textContent = r.value + "%";
+      }));
+      const first = $("#mform input, #mform select, #mform textarea"); if (first) first.focus();
+      $("#mform").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const data = {}; new FormData(e.target).forEach((val, k) => data[k] = val);
+        if (onSubmit(data) !== false) closeModal();
+      });
+    }
+    const reqTitle = (data) => { if (!String(data.title||"").trim()){ toast("Please add a title."); return false; } return true; };
+    const numOK = (data, key) => { const n = Number(data[key]); if (isNaN(n) || n < 0){ toast("Amounts must be 0 or more."); return false; } return true; };
+
+    /* ---------- shared lookups ---------- */
+    const projectName = (id) => { const p = state.projects.find(x => x.id === id); return p ? p.name : ""; };
+    const catName = (id) => { const c = state.categories.find(x => x.id === id); return c ? c.name : ""; };
+    const taskItemHTML = (t) => {
+      const overdue = t.status !== "Done" && t.due && t.due < todayStr();
+      return '<div class="item' + (t.status === "Done" ? " done" : "") + '">' +
+        '<input type="checkbox" data-taskdone="' + t.id + '"' + (t.status === "Done" ? " checked" : "") + ' aria-label="Mark done: ' + esc(t.title) + '" />' +
+        '<div class="grow"><div class="title">' + esc(t.title) + '</div>' +
+        '<div class="small muted">' +
+          '<span class="pill ' + (t.priority === "High" ? "high" : t.priority === "Medium" ? "med" : "low") + '">' + esc(t.priority) + '</span> ' +
+          '<span class="pill">' + esc(t.status) + '</span> ' +
+          (t.due ? '<span class="' + (overdue ? "danger-text" : "") + '">' + (overdue ? "⚠ " : "📅 ") + fmtDate(t.due) + '</span>' : "") +
+          (t.projectId ? ' · 📁 ' + esc(projectName(t.projectId)) : "") +
+        '</div></div>' +
+        '<button class="icon-btn" type="button" data-taskedit="' + t.id + '" aria-label="Edit task">✏️</button>' +
+        '<button class="icon-btn" type="button" data-taskdel="' + t.id + '" aria-label="Delete task">🗑️</button></div>';
+    };
+    function bindTaskControls(root){
+      $$("[data-taskdone]", root).forEach(c => c.addEventListener("change", () => {
+        const t = state.tasks.find(x => x.id === c.dataset.taskdone);
+        if (t){ t.status = c.checked ? "Done" : "To Do"; save(); RENDER[currentView](); }
+      }));
+      $$("[data-taskedit]", root).forEach(b => b.addEventListener("click", () => taskForm(state.tasks.find(x => x.id === b.dataset.taskedit))));
+      $$("[data-taskdel]", root).forEach(b => b.addEventListener("click", () => {
+        const t = state.tasks.find(x => x.id === b.dataset.taskdel);
+        confirmDialog("Delete this task?", '"' + (t ? t.title : "") + '" will be removed.', "Delete task", () => {
+          state.tasks = state.tasks.filter(x => x.id !== b.dataset.taskdel); save(); RENDER[currentView](); toast("Task deleted.");
+        });
+      }));
+    }
+    function taskForm(t){
+      const isNew = !t; t = t || { title: "", status: "To Do", priority: "Medium", due: todayStr(), projectId: "" };
+      openForm(isNew ? "＋ New Task" : "Edit Task", [
+        { name: "title", label: "Task title", type: "text", value: t.title, required: true, placeholder: "e.g. Book dentist appointment" },
+        { name: "status", label: "Status", type: "select", value: t.status, options: [["To Do","To Do"],["Doing","Doing"],["Done","Done"]] },
+        { name: "priority", label: "Priority", type: "select", value: t.priority, options: [["High","High"],["Medium","Medium"],["Low","Low"]] },
+        { name: "due", label: "Due date", type: "date", value: t.due },
+        { name: "projectId", label: "Project", type: "select", value: t.projectId, options: [["","No project"]].concat(state.projects.map(p => [p.id, p.name])) }
+      ], isNew ? "Add task" : "Save changes", (d) => {
+        if (!reqTitle(d)) return false;
+        if (isNew) state.tasks.push({ id: uid(), title: d.title.trim(), status: d.status, priority: d.priority, due: d.due, projectId: d.projectId });
+        else Object.assign(t, { title: d.title.trim(), status: d.status, priority: d.priority, due: d.due, projectId: d.projectId });
+        save(); RENDER[currentView](); toast(isNew ? "Task added." : "Task saved.");
+      });
+    }
+
+    /* ---------- 6. DASHBOARD ---------- */
+    function renderDashboard(){
+      const now = new Date(), h = now.getHours();
+      const greet = h < 5 ? "Good night" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
+      const t = todayStr();
+      const todays = state.tasks.filter(x => x.status !== "Done" && x.due && x.due <= t)
+        .sort((a,b) => a.due < b.due ? -1 : 1);
+      const dayLog = state.habitLog[t] || {};
+      const doneHabits = state.habits.filter(x => dayLog[x.id]).length;
+      const m = thisMonth();
+      const tx = state.transactions.filter(x => monthKey(x.date) === m);
+      const inc = tx.filter(x => x.type === "Income").reduce((s,x) => s + (+x.amount||0), 0);
+      const exp = tx.filter(x => x.type === "Expense").reduce((s,x) => s + (+x.amount||0), 0);
+      const doy = Math.floor((now - new Date(now.getFullYear(),0,0)) / 864e5);
+      const quote = QUOTES[doy % QUOTES.length];
+      $("#view-dashboard").innerHTML =
+        '<p class="muted" style="margin:0">' + fmtDateLong(t) + ' · <span class="clock" id="clock">--:--</span></p>' +
+        '<h1>' + greet + ' 🌿</h1>' +
+        '<p class="quote">“' + esc(quote) + '”</p>' +
+        '<div class="quick-grid" style="margin:1rem 0">' +
+          '<button type="button" data-qa="task">＋ Task</button>' +
+          '<button type="button" data-qa="expense">＋ Expense</button>' +
+          '<button type="button" data-qa="note">＋ Note</button>' +
+          '<button type="button" data-qa="journal">＋ Journal</button>' +
+        '</div>' +
+        '<div class="grid grid-2">' +
+          '<div class="card"><div class="row-between"><h2>✅ Today\'s tasks</h2><button class="btn ghost sm" type="button" data-goto="tasks">All tasks</button></div>' +
+            (todays.length ? '<div class="list">' + todays.map(taskItemHTML).join("") + '</div>'
+                           : '<div class="empty">Nothing due today. Enjoy the calm — or add a task above. 🌸</div>') + '</div>' +
+          '<div class="card"><div class="row-between"><h2>🌿 Habits today</h2><button class="btn ghost sm" type="button" data-goto="habits">Tracker</button></div>' +
+            '<p class="small muted">' + doneHabits + ' of ' + state.habits.length + ' done</p>' + barHTML(doneHabits, state.habits.length) +
+            '<div class="list" style="margin-top:.7rem">' + state.habits.map(x =>
+              '<label class="row" style="gap:.5rem"><input type="checkbox" data-dhabit="' + x.id + '"' + (dayLog[x.id] ? " checked" : "") + ' /> ' + esc(x.name) + '</label>').join("") + '</div></div>' +
+          '<div class="card"><div class="row-between"><h2>💰 This month</h2><button class="btn ghost sm" type="button" data-goto="finance">Finance</button></div>' +
+            '<div class="stat-grid" style="grid-template-columns:1fr 1fr">' +
+              '<div class="stat"><div class="v">' + money(inc) + '</div><div class="k">Income</div></div>' +
+              '<div class="stat"><div class="v">' + money(exp) + '</div><div class="k">Expenses</div></div></div>' +
+            '<p style="margin-top:.6rem">Balance: <strong>' + money(inc - exp) + '</strong></p></div>' +
+          '<div class="card"><h2>🧭 Explore</h2><div class="link-grid">' +
+            VIEWS.filter(v => v[0] !== "dashboard").map(v => '<button type="button" data-goto="' + v[0] + '">' + v[1] + ' ' + v[2] + '</button>').join("") +
+          '</div></div>' +
+        '</div>';
+      tickClock();
+      $$("#view-dashboard [data-goto]").forEach(b => b.addEventListener("click", () => showView(b.dataset.goto)));
+      $$("#view-dashboard [data-qa]").forEach(b => b.addEventListener("click", () => {
+        if (b.dataset.qa === "task") taskForm(null);
+        if (b.dataset.qa === "expense") txForm(null);
+        if (b.dataset.qa === "note") noteForm(null);
+        if (b.dataset.qa === "journal") journalForm(null);
+      }));
+      $$("#view-dashboard [data-dhabit]").forEach(c => c.addEventListener("change", () => {
+        state.habitLog[t] = state.habitLog[t] || {};
+        if (c.checked) state.habitLog[t][c.dataset.dhabit] = true; else delete state.habitLog[t][c.dataset.dhabit];
+        save(); renderDashboard();
+      }));
+      bindTaskControls($("#view-dashboard"));
+    }
+    function tickClock(){
+      const el = $("#clock"); if (!el) return;
+      el.textContent = new Date().toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    }
+    setInterval(tickClock, 1000);
+
+    /* ---------- 7. PLANNER ---------- */
+    let plannerDate = todayStr(), weekOffset = 0, monthCursor = todayStr().slice(0,7), monthSel = todayStr();
+    function mondayOf(s){ const d = parseD(s); const dow = (d.getDay() + 6) % 7; d.setDate(d.getDate() - dow); return dstr(d); }
+    function renderPlanner(){
+      const plan = state.dailyPlans[plannerDate] || { focus: "", top3: ["","",""] };
+      const dayTasks = state.tasks.filter(x => x.due === plannerDate);
+      const wStart = addDays(mondayOf(todayStr()), weekOffset * 7);
+      const weekDays = Array.from({length:7}, (_,i) => addDays(wStart, i));
+      const [my, mm] = monthCursor.split("-").map(Number);
+      const first = new Date(my, mm-1, 1); const startOffset = (first.getDay() + 6) % 7;
+      const gridStart = dstr(new Date(my, mm-1, 1 - startOffset));
+      const cells = Array.from({length:42}, (_,i) => addDays(gridStart, i));
+      const selTasks = state.tasks.filter(x => x.due === monthSel);
+      $("#view-planner").innerHTML =
+        '<div class="section-head"><div><h1>🗓️ Planner</h1><p class="muted">Daily focus, your week at a glance, and the month ahead.</p></div>' +
+        '<div class="row"><button class="btn ghost" type="button" id="printDaily">🖨 Print daily plan</button>' +
+        '<button class="btn" type="button" id="plAddTask">＋ Task</button></div></div>' +
+        '<div class="card" style="margin-bottom:1rem"><div class="row-between"><h2>🌸 Daily plan</h2>' +
+          '<label class="row small">Date <input type="date" id="plDate" value="' + plannerDate + '" style="width:auto" /></label></div>' +
+          '<label class="field"><span>Today\'s focus</span><input type="text" id="plFocus" value="' + esc(plan.focus) + '" placeholder="One intention for the day…" /></label>' +
+          '<div class="grid grid-3">' + [0,1,2].map(i =>
+            '<label class="field"><span>Top ' + (i+1) + '</span><input type="text" data-top3="' + i + '" value="' + esc(plan.top3[i]||"") + '" placeholder="Priority ' + (i+1) + '" /></label>').join("") + '</div>' +
+          (dayTasks.length ? '<div class="list">' + dayTasks.map(taskItemHTML).join("") + '</div>'
+                           : '<div class="empty">No tasks due on ' + fmtDate(plannerDate) + '.</div>') + '</div>' +
+        '<div class="card" style="margin-bottom:1rem"><div class="row-between"><h2>📅 Week view</h2>' +
+          '<div class="row"><button class="btn ghost sm" type="button" id="wkPrev">← Prev</button>' +
+          '<button class="btn ghost sm" type="button" id="wkToday">This week</button>' +
+          '<button class="btn ghost sm" type="button" id="wkNext">Next →</button></div></div>' +
+          '<p class="small muted">' + fmtDate(weekDays[0]) + ' – ' + fmtDate(weekDays[6]) + '</p>' +
+          '<div class="week-grid">' + weekDays.map(d => {
+            const ts = state.tasks.filter(x => x.due === d);
+            return '<div class="day-col' + (d === todayStr() ? " today" : "") + '"><h4>' + fmtDate(d) + (d === todayStr() ? " · today" : "") + '</h4>' +
+              (ts.length ? ts.map(x => '<div class="day-task' + (x.status === "Done" ? " done" : "") + '">' + esc(x.title) + '</div>').join("") : '<div class="small muted">—</div>') + '</div>';
+          }).join("") + '</div></div>' +
+        '<div class="card"><div class="row-between"><h2>🗓 Month view</h2>' +
+          '<div class="row"><button class="btn ghost sm" type="button" id="moPrev">←</button>' +
+          '<strong>' + first.toLocaleDateString(undefined, {month:"long", year:"numeric"}) + '</strong>' +
+          '<button class="btn ghost sm" type="button" id="moNext">→</button></div></div>' +
+          '<div class="month-grid">' + ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map(d => '<div class="small muted" style="text-align:center;font-weight:600">' + d + '</div>').join("") +
+          cells.map(d => {
+            const n = state.tasks.filter(x => x.due === d).length;
+            return '<button type="button" class="month-cell' + (monthKey(d) !== monthCursor ? " dim" : "") + (d === todayStr() ? " today" : "") + (d === monthSel ? " sel" : "") + '" data-mday="' + d + '">' +
+              '<span class="n">' + parseD(d).getDate() + '</span>' + (n ? '<br /><span class="c">' + n + ' task' + (n > 1 ? "s" : "") + '</span>' : "") + '</button>';
+          }).join("") + '</div>' +
+          '<hr class="divider" /><h3>Tasks on ' + fmtDate(monthSel) + '</h3>' +
+          (selTasks.length ? '<div class="list">' + selTasks.map(taskItemHTML).join("") + '</div>' : '<div class="empty">No tasks on this day.</div>') + '</div>';
+      const savePlan = () => {
+        state.dailyPlans[plannerDate] = { focus: $("#plFocus").value, top3: [0,1,2].map(i => $('[data-top3="' + i + '"]').value) };
+        save();
+      };
+      $("#plFocus").addEventListener("change", savePlan);
+      $$("#view-planner [data-top3]").forEach(i => i.addEventListener("change", savePlan));
+      $("#plDate").addEventListener("change", (e) => { plannerDate = e.target.value || todayStr(); monthSel = plannerDate; renderPlanner(); });
+      $("#plAddTask").addEventListener("click", () => { const f = taskForm(null); });
+      $("#printDaily").addEventListener("click", () => printDaily());
+      $("#wkPrev").addEventListener("click", () => { weekOffset--; renderPlanner(); });
+      $("#wkNext").addEventListener("click", () => { weekOffset++; renderPlanner(); });
+      $("#wkToday").addEventListener("click", () => { weekOffset = 0; renderPlanner(); });
+      $("#moPrev").addEventListener("click", () => { const d = parseD(monthCursor + "-01"); d.setMonth(d.getMonth()-1); monthCursor = dstr(d).slice(0,7); renderPlanner(); });
+      $("#moNext").addEventListener("click", () => { const d = parseD(monthCursor + "-01"); d.setMonth(d.getMonth()+1); monthCursor = dstr(d).slice(0,7); renderPlanner(); });
+      $$("#view-planner [data-mday]").forEach(b => b.addEventListener("click", () => { monthSel = b.dataset.mday; renderPlanner(); }));
+      bindTaskControls($("#view-planner"));
+    }
+
+    /* ---------- 8. TASKS & PROJECTS ---------- */
+    let taskFilter = "all", taskProjFilter = "";
+    function renderTasks(){
+      const t = todayStr();
+      let list = state.tasks.slice();
+      if (taskFilter === "today") list = list.filter(x => x.due === t && x.status !== "Done");
+      if (taskFilter === "overdue") list = list.filter(x => x.due && x.due < t && x.status !== "Done");
+      if (taskFilter === "done") list = list.filter(x => x.status === "Done");
+      if (taskProjFilter) list = list.filter(x => x.projectId === taskProjFilter);
+      list.sort((a,b) => (a.due||"9999") < (b.due||"9999") ? -1 : 1);
+      $("#view-tasks").innerHTML =
+        '<div class="section-head"><div><h1>✅ Tasks &amp; Projects</h1><p class="muted">Everything on your plate, grouped by the projects that move your goals.</p></div>' +
+        '<div class="row"><button class="btn ghost" type="button" id="addProject">＋ Project</button>' +
+        '<button class="btn" type="button" id="addTask">＋ Task</button></div></div>' +
+        '<div class="filters" role="group" aria-label="Task filters">' +
+          [["all","All"],["today","Today"],["overdue","Overdue"],["done","Done"]].map(f =>
+            '<button type="button" data-tf="' + f[0] + '" class="' + (taskFilter === f[0] ? "active" : "") + '">' + f[1] + '</button>').join("") +
+          '<select id="projFilter" style="width:auto" aria-label="Filter by project"><option value="">All projects</option>' +
+            state.projects.map(p => '<option value="' + p.id + '"' + (taskProjFilter === p.id ? " selected" : "") + '>' + esc(p.name) + '</option>').join("") + '</select></div>' +
+        (list.length ? '<div class="list" style="margin-bottom:1.4rem">' + list.map(taskItemHTML).join("") + '</div>'
+                     : '<div class="empty" style="margin-bottom:1.4rem">No tasks match. Add one with ＋ Task.</div>') +
+        '<h2>📁 Projects</h2>' +
+        (state.projects.length ? '<div class="grid grid-2">' + state.projects.map(p => {
+            const pts = state.tasks.filter(x => x.projectId === p.id);
+            const done = pts.filter(x => x.status === "Done").length;
+            return '<div class="card"><div class="row-between"><strong>' + esc(p.name) + '</strong>' +
+              '<span class="row"><button class="icon-btn" type="button" data-projedit="' + p.id + '" aria-label="Edit project">✏️</button>' +
+              '<button class="icon-btn" type="button" data-projdel="' + p.id + '" aria-label="Delete project">🗑️</button></span></div>' +
+              '<p class="small muted"><span class="pill">' + esc(p.status) + '</span> ' + esc(p.area) + (p.due ? ' · due ' + fmtDate(p.due) : "") + '</p>' +
+              '<p class="small">' + done + ' of ' + pts.length + ' tasks done</p>' + barHTML(done, pts.length) + '</div>';
+          }).join("") + '</div>'
+        : '<div class="empty">No projects yet. Create one to group related tasks.</div>');
+      $("#addTask").addEventListener("click", () => taskForm(null));
+      $("#addProject").addEventListener("click", () => projectForm(null));
+      $$("#view-tasks [data-tf]").forEach(b => b.addEventListener("click", () => { taskFilter = b.dataset.tf; renderTasks(); }));
+      $("#projFilter").addEventListener("change", (e) => { taskProjFilter = e.target.value; renderTasks(); });
+      $$("#view-tasks [data-projedit]").forEach(b => b.addEventListener("click", () => projectForm(state.projects.find(x => x.id === b.dataset.projedit))));
+      $$("#view-tasks [data-projdel]").forEach(b => b.addEventListener("click", () => {
+        const p = state.projects.find(x => x.id === b.dataset.projdel);
+        confirmDialog("Delete this project?", '"' + (p ? p.name : "") + '" will be removed. Its tasks stay, unassigned.', "Delete project", () => {
+          state.tasks.forEach(x => { if (x.projectId === b.dataset.projdel) x.projectId = ""; });
+          state.projects = state.projects.filter(x => x.id !== b.dataset.projdel); save(); renderTasks(); toast("Project deleted.");
+        });
+      }));
+      bindTaskControls($("#view-tasks"));
+    }
+    function projectForm(p){
+      const isNew = !p; p = p || { name: "", status: "Active", area: "Personal", due: "" };
+      openForm(isNew ? "＋ New Project" : "Edit Project", [
+        { name: "title", label: "Project name", type: "text", value: p.name, required: true },
+        { name: "status", label: "Status", type: "select", value: p.status, options: [["Active","Active"],["On Hold","On Hold"],["Done","Done"]] },
+        { name: "area", label: "Area", type: "select", value: p.area, options: AREAS.map(a => [a,a]) },
+        { name: "due", label: "Due date", type: "date", value: p.due }
+      ], isNew ? "Add project" : "Save changes", (d) => {
+        if (!reqTitle(d)) return false;
+        if (isNew) state.projects.push({ id: uid(), name: d.title.trim(), status: d.status, area: d.area, due: d.due });
+        else Object.assign(p, { name: d.title.trim(), status: d.status, area: d.area, due: d.due });
+        save(); renderTasks(); toast("Project saved.");
+      });
+    }
+
+    /* ---------- 9. HABITS ---------- */
+    let habitDate = todayStr();
+    function habitStreak(hid){
+      const t = todayStr(); let cursor = t, streak = 0;
+      if (!(state.habitLog[t] && state.habitLog[t][hid])) cursor = addDays(t, -1); // today not ticked yet doesn't break it
+      while (state.habitLog[cursor] && state.habitLog[cursor][hid]){ streak++; cursor = addDays(cursor, -1); }
+      return streak;
+    }
+    function renderHabits(){
+      const t = todayStr();
+      const dayLog = state.habitLog[habitDate] || {};
+      const doneToday = state.habits.filter(x => (state.habitLog[t]||{})[x.id]).length;
+      const days = Array.from({length:7}, (_,i) => addDays(t, i-6));
+      const perfect = state.habits.length > 0 && state.habits.every(x => (state.habitLog[t]||{})[x.id]);
+      $("#view-habits").innerHTML =
+        '<div class="section-head"><div><h1>🌿 Habit Tracker</h1><p class="muted">Tick today\'s habits, watch the week fill up, and keep streaks alive.</p></div>' +
+        '<div class="row"><button class="btn ghost" type="button" id="printHabits">🖨 Print habit week</button>' +
+        '<button class="btn" type="button" id="addHabit">＋ Habit</button></div></div>' +
+        '<div class="card" style="margin-bottom:1rem"><div class="row-between"><h2>Today</h2>' +
+          (perfect ? '<span class="pill done">🌟 Perfect day!</span>' : '<span class="small muted">' + doneToday + ' / ' + state.habits.length + '</span>') + '</div>' +
+          barHTML(doneToday, state.habits.length) +
+          '<label class="row small" style="margin-top:.8rem">Viewing date <input type="date" id="hbDate" value="' + habitDate + '" style="width:auto" /></label>' +
+          (state.habits.length ? '<div class="list" style="margin-top:.6rem">' + state.habits.map(x =>
+            '<div class="item"><input type="checkbox" data-hcheck="' + x.id + '"' + (dayLog[x.id] ? " checked" : "") + ' aria-label="' + esc(x.name) + '" />' +
+            '<div class="grow"><span class="title">' + esc(x.name) + '</span> <span class="streak">🔥 ' + habitStreak(x.id) + ' day streak</span></div>' +
+            '<button class="icon-btn" type="button" data-hrename="' + x.id + '" aria-label="Rename habit">✏️</button>' +
+            '<button class="icon-btn" type="button" data-hdel="' + x.id + '" aria-label="Remove habit">🗑️</button></div>').join("") + '</div>'
+          : '<div class="empty">No habits yet — add your first one.</div>') + '</div>' +
+        '<div class="card"><h2>📅 Last 7 days</h2><div style="overflow-x:auto"><table class="habit-grid"><thead><tr><th style="text-align:left">Habit</th>' +
+          days.map(d => '<th>' + parseD(d).toLocaleDateString(undefined,{weekday:"short"}) + '<br />' + parseD(d).getDate() + '</th>').join("") + '<th>Streak</th></tr></thead><tbody>' +
+          state.habits.map(x => '<tr><td style="text-align:left;font-weight:600">' + esc(x.name) + '</td>' +
+            days.map(d => { const on = (state.habitLog[d]||{})[x.id]; return '<td class="' + (on ? "on" : "") + '"><button type="button" data-cell="' + x.id + '|' + d + '" aria-label="Toggle ' + esc(x.name) + ' on ' + d + '">' + (on ? "✔" : "·") + '</button></td>'; }).join("") +
+            '<td><span class="streak">' + habitStreak(x.id) + '</span></td></tr>').join("") +
+          '</tbody></table></div></div>';
+      $("#hbDate").addEventListener("change", (e) => { habitDate = e.target.value || todayStr(); renderHabits(); });
+      $("#addHabit").addEventListener("click", () => habitForm(null));
+      $("#printHabits").addEventListener("click", printHabits);
+      $$("#view-habits [data-hcheck]").forEach(c => c.addEventListener("change", () => toggleHabit(c.dataset.hcheck, habitDate, c.checked)));
+      $$("#view-habits [data-cell]").forEach(b => b.addEventListener("click", () => {
+        const [hid, d] = b.dataset.cell.split("|");
+        toggleHabit(hid, d, !((state.habitLog[d]||{})[hid]));
+      }));
+      $$("#view-habits [data-hrename]").forEach(b => b.addEventListener("click", () => habitForm(state.habits.find(x => x.id === b.dataset.hrename))));
+      $$("#view-habits [data-hdel]").forEach(b => b.addEventListener("click", () => {
+        const hb = state.habits.find(x => x.id === b.dataset.hdel);
+        confirmDialog("Remove this habit?", '"' + (hb ? hb.name : "") + '" and its tick history will be removed.', "Remove habit", () => {
+          state.habits = state.habits.filter(x => x.id !== b.dataset.hdel);
+          Object.keys(state.habitLog).forEach(d => delete state.habitLog[d][b.dataset.hdel]);
+          save(); renderHabits(); toast("Habit removed.");
+        });
+      }));
+    }
+    function toggleHabit(hid, date, on){
+      state.habitLog[date] = state.habitLog[date] || {};
+      if (on) state.habitLog[date][hid] = true; else delete state.habitLog[date][hid];
+      save(); renderHabits();
+    }
+    function habitForm(h){
+      const isNew = !h; h = h || { name: "" };
+      openForm(isNew ? "＋ New Habit" : "Rename Habit", [
+        { name: "title", label: "Habit name", type: "text", value: h.name, required: true, placeholder: "e.g. Meditate 10 min" }
+      ], isNew ? "Add habit" : "Save", (d) => {
+        if (!reqTitle(d)) return false;
+        if (isNew) state.habits.push({ id: uid(), name: d.title.trim() });
+        else h.name = d.title.trim();
+        save(); renderHabits(); toast("Habit saved.");
+      });
+    }
+
+    /* ---------- 10. GOALS & VISION BOARD ---------- */
+    const VISION_COLORS = [["#E4EDDF","Sage mist"],["#F1E9DE","Warm cream"],["#E8DDD0","Beige"],["#EAD9CE","Blush clay"],["#DCE5DA","Pale sage"],["#EFE6D8","Sand"]];
+    function renderGoals(){
+      $("#view-goals").innerHTML =
+        '<div class="section-head"><div><h1>🎯 Goals &amp; Vision Board</h1><p class="muted">Yearly goals, quarterly milestones, and a board that keeps them visible.</p></div>' +
+        '<button class="btn" type="button" id="addGoal">＋ Goal</button></div>' +
+        (state.goals.length ? '<div class="grid grid-2" style="margin-bottom:1.4rem">' + state.goals.map(g => {
+          const mdone = g.milestones.filter(m => m.done).length;
+          return '<div class="card"><div class="row-between"><strong>' + esc(g.emoji || "🎯") + ' ' + esc(g.title) + '</strong>' +
+            '<span class="row"><button class="icon-btn" type="button" data-goaledit="' + g.id + '" aria-label="Edit goal">✏️</button>' +
+            '<button class="icon-btn" type="button" data-goaldel="' + g.id + '" aria-label="Delete goal">🗑️</button></span></div>' +
+            '<p class="small muted"><span class="pill">' + esc(g.type) + '</span> ' + esc(g.area) + ' · by ' + fmtDate(g.target) + '</p>' +
+            '<label class="field"><span>Progress — ' + g.progress + '%</span>' +
+            '<input type="range" min="0" max="100" step="1" value="' + g.progress + '" data-goalprog="' + g.id + '" /></label>' +
+            barHTML(g.progress, 100) +
+            '<h3 style="margin-top:.8rem">Milestones (' + mdone + '/' + g.milestones.length + ')</h3>' +
+            '<div class="list">' + g.milestones.map(m =>
+              '<div class="item"><input type="checkbox" data-mile="' + g.id + '|' + m.id + '"' + (m.done ? " checked" : "") + ' />' +
+              '<div class="grow' + (m.done ? ' muted' : '') + '" style="' + (m.done ? 'text-decoration:line-through' : '') + '">' + esc(m.text) + '</div>' +
+              '<button class="icon-btn" type="button" data-miledel="' + g.id + '|' + m.id + '" aria-label="Delete milestone">✕</button></div>').join("") + '</div>' +
+            '<form class="row" data-mileform="' + g.id + '" style="margin-top:.5rem"><input type="text" name="mtext" placeholder="Add a milestone…" aria-label="New milestone" /><button class="btn ghost sm" type="submit">Add</button></form>' +
+          '</div>';
+        }).join("") + '</div>' : '<div class="empty" style="margin-bottom:1.4rem">No goals yet. Add your first goal to start the board.</div>') +
+        '<h2>🌸 Vision board</h2>' +
+        (state.goals.length ? '<div class="vision">' + state.goals.map(g =>
+          '<div class="vcard" style="background:' + esc(g.color || "#F1E9DE") + '">' +
+            (g.imageUrl ? '<img src="' + esc(g.imageUrl) + '" alt="" loading="lazy" onerror="this.remove()" />' : '<div class="emoji">' + esc(g.emoji || "🎯") + '</div>') +
+            '<strong>' + esc(g.title) + '</strong><span class="small">' + g.progress + '% there</span></div>').join("") + '</div>'
+        : '<div class="empty">Your vision board fills in as you add goals.</div>');
+      $("#addGoal").addEventListener("click", () => goalForm(null));
+      $$("#view-goals [data-goaledit]").forEach(b => b.addEventListener("click", () => goalForm(state.goals.find(x => x.id === b.dataset.goaledit))));
+      $$("#view-goals [data-goaldel]").forEach(b => b.addEventListener("click", () => {
+        const g = state.goals.find(x => x.id === b.dataset.goaldel);
+        confirmDialog("Delete this goal?", '"' + (g ? g.title : "") + '" and its milestones will be removed.', "Delete goal", () => {
+          state.goals = state.goals.filter(x => x.id !== b.dataset.goaldel); save(); renderGoals(); toast("Goal deleted.");
+        });
+      }));
+      $$("#view-goals [data-goalprog]").forEach(r => r.addEventListener("change", () => {
+        const g = state.goals.find(x => x.id === r.dataset.goalprog);
+        if (g){ g.progress = Number(r.value); save(); renderGoals(); }
+      }));
+      $$("#view-goals [data-mile]").forEach(c => c.addEventListener("change", () => {
+        const [gid, mid] = c.dataset.mile.split("|");
+        const g = state.goals.find(x => x.id === gid); const m = g && g.milestones.find(x => x.id === mid);
+        if (m){ m.done = c.checked; save(); renderGoals(); }
+      }));
+      $$("#view-goals [data-miledel]").forEach(b => b.addEventListener("click", () => {
+        const [gid, mid] = b.dataset.miledel.split("|");
+        const g = state.goals.find(x => x.id === gid);
+        if (g){ g.milestones = g.milestones.filter(x => x.id !== mid); save(); renderGoals(); }
+      }));
+      $$("#view-goals [data-mileform]").forEach(f => f.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const text = new FormData(f).get("mtext").trim(); if (!text) return;
+        const g = state.goals.find(x => x.id === f.dataset.mileform);
+        if (g){ g.milestones.push({ id: uid(), text, done: false }); save(); renderGoals(); }
+      }));
+    }
+    function goalForm(g){
+      const isNew = !g; g = g || { title: "", type: "Yearly", area: "Personal", target: addDays(todayStr(), 90), progress: 0, emoji: "🎯", color: "#E4EDDF", imageUrl: "" };
+      openForm(isNew ? "＋ New Goal" : "Edit Goal", [
+        { name: "title", label: "Goal title", type: "text", value: g.title, required: true },
+        { name: "type", label: "Type", type: "select", value: g.type, options: [["Yearly","Yearly"],["Quarterly","Quarterly"]] },
+        { name: "area", label: "Area", type: "select", value: g.area, options: AREAS.map(a => [a,a]) },
+        { name: "target", label: "Target date", type: "date", value: g.target },
+        { name: "progress", label: "Progress", type: "range", value: g.progress },
+        { name: "emoji", label: "Emoji", type: "text", value: g.emoji, placeholder: "🎯" },
+        { name: "color", label: "Vision board colour", type: "select", value: g.color, options: VISION_COLORS },
+        { name: "imageUrl", label: "Vision image URL (optional)", type: "url", value: g.imageUrl, placeholder: "https://…" }
+      ], isNew ? "Add goal" : "Save changes", (d) => {
+        if (!reqTitle(d)) return false;
+        const vals = { title: d.title.trim(), type: d.type, area: d.area, target: d.target, progress: Number(d.progress)||0, emoji: d.emoji || "🎯", color: d.color, imageUrl: d.imageUrl.trim() };
+        if (isNew) state.goals.push(Object.assign({ id: uid(), milestones: [] }, vals));
+        else Object.assign(g, vals);
+        save(); renderGoals(); toast("Goal saved.");
+      });
+    }
+
+    /* ---------- 11. FINANCE ---------- */
+    function catSpent(catId, mk){
+      return state.transactions.filter(x => x.type === "Expense" && x.categoryId === catId && monthKey(x.date) === mk)
+        .reduce((s,x) => s + (+x.amount||0), 0);
+    }
+    function goalSaved(g){
+      const linked = state.transactions.filter(x => x.type === "Savings" && x.savingsGoalId === g.id)
+        .reduce((s,x) => s + (+x.amount||0), 0);
+      return (+g.savedManual||0) + linked;
+    }
+    function renderFinance(){
+      const mk = thisMonth();
+      const tx = state.transactions.filter(x => monthKey(x.date) === mk);
+      const inc = tx.filter(x => x.type === "Income").reduce((s,x) => s + (+x.amount||0), 0);
+      const exp = tx.filter(x => x.type === "Expense").reduce((s,x) => s + (+x.amount||0), 0);
+      const sav = tx.filter(x => x.type === "Savings").reduce((s,x) => s + (+x.amount||0), 0);
+      const all = state.transactions.slice().sort((a,b) => a.date < b.date ? 1 : -1);
+      const maxCat = Math.max(1, ...state.categories.map(c => catSpent(c.id, mk)));
+      $("#view-finance").innerHTML =
+        '<div class="section-head"><div><h1>💰 Finance</h1><p class="muted">' + parseD(mk + "-01").toLocaleDateString(undefined,{month:"long", year:"numeric"}) + ' at a glance — budget, spending and savings.</p></div>' +
+        '<div class="row"><button class="btn ghost" type="button" id="printBudget">🖨 Print monthly budget</button>' +
+        '<button class="btn ghost" type="button" id="addCat">＋ Category</button>' +
+        '<button class="btn" type="button" id="addTx">＋ Transaction</button></div></div>' +
+        '<div class="stat-grid" style="margin-bottom:1rem">' +
+          '<div class="stat"><div class="v">' + money(inc) + '</div><div class="k">Income</div></div>' +
+          '<div class="stat"><div class="v">' + money(exp) + '</div><div class="k">Expenses</div></div>' +
+          '<div class="stat"><div class="v">' + money(sav) + '</div><div class="k">Moved to savings</div></div>' +
+          '<div class="stat"><div class="v">' + money(inc - exp - sav) + '</div><div class="k">Left over</div></div></div>' +
+        '<div class="grid grid-2">' +
+        '<div class="card"><h2>🧾 Budget categories</h2>' +
+          (state.categories.length ? state.categories.map(c => {
+            const spent = catSpent(c.id, mk); const over = c.limit > 0 && spent > c.limit;
+            return '<div style="margin-bottom:.9rem"><div class="row-between"><strong>' + esc(c.name) + '</strong>' +
+              '<span class="small ' + (over ? "danger-text" : "muted") + '">' + money(spent) + ' of ' + money(c.limit) + (over ? ' · ⚠ over budget' : ' · ' + money(Math.max(0, c.limit - spent)) + ' left') + '</span></div>' +
+              barHTML(spent, c.limit || spent || 1, over) +
+              '<div class="row" style="margin-top:.25rem"><button class="btn ghost sm" type="button" data-catedit="' + c.id + '">Edit limit</button>' +
+              '<button class="btn ghost sm" type="button" data-catdel="' + c.id + '">Remove</button></div></div>';
+          }).join("") : '<div class="empty">No budget categories yet.</div>') +
+          '<hr class="divider" /><h3>Expenses by category (this month)</h3>' +
+          (exp > 0 ? state.categories.map(c => {
+            const s = catSpent(c.id, mk); if (!s) return "";
+            return '<div class="catbar"><span>' + esc(c.name) + '</span><div class="bar"><div style="width:' + Math.round(s/maxCat*100) + '%"></div></div><span>' + money(s) + '</span></div>';
+          }).join("") : '<p class="muted small">No expenses recorded this month yet.</p>') + '</div>' +
+        '<div class="card"><div class="row-between"><h2>🌱 Savings goals</h2><button class="btn ghost sm" type="button" id="addSavGoal">＋ Goal</button></div>' +
+          (state.savingsGoals.length ? state.savingsGoals.map(g => {
+            const saved = goalSaved(g); const monthsLeft = Math.max(1, Math.ceil((parseD(g.targetDate) - new Date()) / (30.44 * 864e5)));
+            const need = Math.max(0, g.target - saved);
+            return '<div style="margin-bottom:1rem"><div class="row-between"><strong>' + esc(g.name) + '</strong>' +
+              '<span class="row"><button class="icon-btn" type="button" data-sgedit="' + g.id + '" aria-label="Edit savings goal">✏️</button>' +
+              '<button class="icon-btn" type="button" data-sgdel="' + g.id + '" aria-label="Delete savings goal">🗑️</button></span></div>' +
+              '<p class="small muted">' + money(saved) + ' of ' + money(g.target) + ' · target ' + fmtDate(g.targetDate) + '</p>' +
+              barHTML(saved, g.target) +
+              '<p class="small">Save about <strong>' + money(need / monthsLeft) + '/month</strong> to reach it on time.</p></div>';
+          }).join("") : '<div class="empty">No savings goals yet.</div>') + '</div></div>' +
+        '<h2 style="margin-top:1.4rem">🧾 Transactions</h2>' +
+        (all.length ? '<div class="list">' + all.slice(0, 40).map(x =>
+          '<div class="item"><div class="grow"><div class="title">' + esc(x.title) + '</div>' +
+          '<div class="small muted">' + fmtDate(x.date) + ' · ' + esc(x.type) + (x.categoryId ? ' · ' + esc(catName(x.categoryId)) : "") + '</div></div>' +
+          '<strong style="color:' + (x.type === "Income" ? "var(--sage-deep)" : "inherit") + '">' + (x.type === "Income" ? "+" : "−") + money(x.amount) + '</strong>' +
+          '<button class="icon-btn" type="button" data-txedit="' + x.id + '" aria-label="Edit transaction">✏️</button>' +
+          '<button class="icon-btn" type="button" data-txdel="' + x.id + '" aria-label="Delete transaction">🗑️</button></div>').join("") + '</div>'
+        : '<div class="empty">No transactions yet. Add your first income or expense.</div>');
+      $("#addTx").addEventListener("click", () => txForm(null));
+      $("#addCat").addEventListener("click", () => catForm(null));
+      $("#addSavGoal").addEventListener("click", () => savGoalForm(null));
+      $("#printBudget").addEventListener("click", printBudget);
+      $$("#view-finance [data-catedit]").forEach(b => b.addEventListener("click", () => catForm(state.categories.find(x => x.id === b.dataset.catedit))));
+      $$("#view-finance [data-catdel]").forEach(b => b.addEventListener("click", () => {
+        const c = state.categories.find(x => x.id === b.dataset.catdel);
+        confirmDialog("Remove this category?", '"' + (c ? c.name : "") + '" will be removed. Past transactions keep their amounts but lose the category.', "Remove category", () => {
+          state.transactions.forEach(x => { if (x.categoryId === b.dataset.catdel) x.categoryId = ""; });
+          state.categories = state.categories.filter(x => x.id !== b.dataset.catdel); save(); renderFinance();
+        });
+      }));
+      $$("#view-finance [data-sgedit]").forEach(b => b.addEventListener("click", () => savGoalForm(state.savingsGoals.find(x => x.id === b.dataset.sgedit))));
+      $$("#view-finance [data-sgdel]").forEach(b => b.addEventListener("click", () => {
+        const g = state.savingsGoals.find(x => x.id === b.dataset.sgdel);
+        confirmDialog("Delete this savings goal?", '"' + (g ? g.name : "") + '" will be removed.', "Delete goal", () => {
+          state.savingsGoals = state.savingsGoals.filter(x => x.id !== b.dataset.sgdel); save(); renderFinance();
+        });
+      }));
+      $$("#view-finance [data-txedit]").forEach(b => b.addEventListener("click", () => txForm(state.transactions.find(x => x.id === b.dataset.txedit))));
+      $$("#view-finance [data-txdel]").forEach(b => b.addEventListener("click", () => {
+        const x = state.transactions.find(v => v.id === b.dataset.txdel);
+        confirmDialog("Delete this transaction?", '"' + (x ? x.title : "") + '" will be removed.', "Delete", () => {
+          state.transactions = state.transactions.filter(v => v.id !== b.dataset.txdel); save(); renderFinance();
+        });
+      }));
+    }
+    function txForm(x){
+      const isNew = !x; x = x || { title: "", type: "Expense", amount: "", date: todayStr(), categoryId: "", savingsGoalId: "" };
+      openForm(isNew ? "＋ New Transaction" : "Edit Transaction", [
+        { name: "title", label: "Description", type: "text", value: x.title, required: true, placeholder: "e.g. Weekly shop" },
+        { name: "type", label: "Type", type: "select", value: x.type, options: [["Income","Income"],["Expense","Expense"],["Savings","Savings"]] },
+        { name: "amount", label: "Amount", type: "number", value: x.amount, min: 0, step: "0.01", required: true },
+        { name: "date", label: "Date", type: "date", value: x.date },
+        { name: "categoryId", label: "Category (for expenses)", type: "select", value: x.categoryId, options: [["","—"]].concat(state.categories.map(c => [c.id, c.name])) },
+        { name: "savingsGoalId", label: "Savings goal (for Savings type)", type: "select", value: x.savingsGoalId, options: [["","—"]].concat(state.savingsGoals.map(g => [g.id, g.name])) }
+      ], isNew ? "Add transaction" : "Save changes", (d) => {
+        if (!reqTitle(d) || !numOK(d, "amount")) return false;
+        const vals = { title: d.title.trim(), type: d.type, amount: Number(d.amount), date: d.date || todayStr(), categoryId: d.categoryId, savingsGoalId: d.savingsGoalId };
+        if (isNew) state.transactions.push(Object.assign({ id: uid() }, vals)); else Object.assign(x, vals);
+        save(); RENDER[currentView](); toast("Transaction saved.");
+      });
+    }
+    function catForm(c){
+      const isNew = !c; c = c || { name: "", limit: 0 };
+      openForm(isNew ? "＋ New Category" : "Edit Category", [
+        { name: "title", label: "Category name", type: "text", value: c.name, required: true },
+        { name: "limit", label: "Monthly limit", type: "number", value: c.limit, min: 0, step: "1", required: true }
+      ], isNew ? "Add category" : "Save changes", (d) => {
+        if (!reqTitle(d) || !numOK(d, "limit")) return false;
+        if (isNew) state.categories.push({ id: uid(), name: d.title.trim(), limit: Number(d.limit) });
+        else Object.assign(c, { name: d.title.trim(), limit: Number(d.limit) });
+        save(); renderFinance(); toast("Category saved.");
+      });
+    }
+    function savGoalForm(g){
+      const isNew = !g; g = g || { name: "", target: "", savedManual: 0, targetDate: addDays(todayStr(), 180) };
+      openForm(isNew ? "＋ New Savings Goal" : "Edit Savings Goal", [
+        { name: "title", label: "Goal name", type: "text", value: g.name, required: true },
+        { name: "target", label: "Target amount", type: "number", value: g.target, min: 0, step: "1", required: true },
+        { name: "savedManual", label: "Already saved (manual amount)", type: "number", value: g.savedManual, min: 0, step: "0.01" },
+        { name: "targetDate", label: "Target date", type: "date", value: g.targetDate }
+      ], isNew ? "Add goal" : "Save changes", (d) => {
+        if (!reqTitle(d) || !numOK(d, "target") || !numOK(d, "savedManual")) return false;
+        const vals = { name: d.title.trim(), target: Number(d.target), savedManual: Number(d.savedManual)||0, targetDate: d.targetDate };
+        if (isNew) state.savingsGoals.push(Object.assign({ id: uid() }, vals)); else Object.assign(g, vals);
+        save(); renderFinance(); toast("Savings goal saved.");
+      });
+    }
+
+    /* ---------- 12. HEALTH & WELLNESS ---------- */
+    let healthDate = todayStr();
+    const blankHealth = () => ({ workout: "None", duration: 0, water: 0, sleep: 0, mood: "Okay", energy: "Medium" });
+    function renderHealth(){
+      const log = Object.assign(blankHealth(), state.healthLog[healthDate] || {});
+      const days = Array.from({length:7}, (_,i) => addDays(todayStr(), i-6));
+      const wStart = mondayOf(todayStr());
+      const weekMeals = state.meals.filter(m => m.date >= wStart && m.date <= addDays(wStart, 6))
+        .sort((a,b) => a.date < b.date ? -1 : a.slot < b.slot ? -1 : 1);
+      $("#view-health").innerHTML =
+        '<div class="section-head"><div><h1>💪 Health &amp; Wellness</h1><p class="muted">Movement, water, sleep and mood — logged in under a minute a day.</p></div>' +
+        '<label class="row small">Date <input type="date" id="heDate" value="' + healthDate + '" style="width:auto" /></label></div>' +
+        '<div class="grid grid-2">' +
+        '<div class="card"><h2>📝 Daily log — ' + fmtDate(healthDate) + '</h2>' +
+          '<label class="field"><span>Workout</span><select id="heWorkout">' +
+            ["None","Walk","Run","Yoga","Strength","Swim","Cycle","Stretch","Other"].map(w => '<option' + (log.workout === w ? " selected" : "") + '>' + w + '</option>').join("") + '</select></label>' +
+          '<label class="field"><span>Duration (minutes)</span><input type="number" id="heDuration" min="0" value="' + log.duration + '" /></label>' +
+          '<div class="field"><span class="small" style="font-weight:600;color:var(--ink-soft)">Water — glasses of 8</span><br />' +
+            '<span class="stepper"><button type="button" id="wMinus" aria-label="One glass less">−</button><strong>' + log.water + ' / 8</strong><button type="button" id="wPlus" aria-label="One glass more">+</button></span></div>' +
+          '<div class="mini-bar" style="max-width:220px"><div style="width:' + pct(log.water, 8) + '%"></div></div>' +
+          '<label class="field" style="margin-top:.8rem"><span>Sleep (hours)</span><input type="number" id="heSleep" min="0" max="24" step="0.5" value="' + log.sleep + '" /></label>' +
+          '<label class="field"><span>Mood</span><select id="heMood">' + ["Great","Good","Okay","Low","Stressed"].map(w => '<option' + (log.mood === w ? " selected" : "") + '>' + w + '</option>').join("") + '</select></label>' +
+          '<label class="field"><span>Energy</span><select id="heEnergy">' + ["High","Medium","Low"].map(w => '<option' + (log.energy === w ? " selected" : "") + '>' + w + '</option>').join("") + '</select></label>' +
+        '</div>' +
+        '<div class="card"><h2>📊 Last 7 days</h2>' +
+          '<div class="strip">' + days.map(d => {
+            const l = state.healthLog[d] || blankHealth();
+            return '<div class="d"><strong>' + parseD(d).toLocaleDateString(undefined,{weekday:"short"}) + '</strong><br />💧 ' + l.water + '/8<div class="mini-bar"><div style="width:' + pct(l.water,8) + '%"></div></div>😴 ' + (l.sleep||0) + 'h<div class="mini-bar"><div style="width:' + pct(l.sleep,9) + '%"></div></div></div>';
+          }).join("") + '</div>' +
+          '<hr class="divider" /><h2>🍽 Meal planner — this week</h2>' +
+          '<form class="row" id="mealForm"><input type="date" name="mdate" value="' + todayStr() + '" style="width:auto" aria-label="Meal date" />' +
+          '<select name="mslot" style="width:auto" aria-label="Meal slot"><option>Breakfast</option><option>Lunch</option><option>Dinner</option><option>Snack</option></select>' +
+          '<input type="text" name="mtext" placeholder="What\'s cooking?" style="flex:1;min-width:140px" aria-label="Meal" />' +
+          '<button class="btn sm" type="submit">Add meal</button></form>' +
+          (weekMeals.length ? '<div class="list" style="margin-top:.7rem">' + weekMeals.map(m =>
+            '<div class="item"><div class="grow"><strong>' + esc(m.slot) + '</strong> — ' + esc(m.text) + '<div class="small muted">' + fmtDate(m.date) + '</div></div>' +
+            '<button class="icon-btn" type="button" data-mealdel="' + m.id + '" aria-label="Delete meal">🗑️</button></div>').join("") + '</div>'
+          : '<div class="empty" style="margin-top:.7rem">No meals planned this week yet.</div>') +
+        '</div></div>';
+      const persist = () => {
+        state.healthLog[healthDate] = {
+          workout: $("#heWorkout").value, duration: Number($("#heDuration").value)||0,
+          water: (state.healthLog[healthDate]||blankHealth()).water,
+          sleep: Number($("#heSleep").value)||0, mood: $("#heMood").value, energy: $("#heEnergy").value
+        };
+        save();
+      };
+      ["heWorkout","heDuration","heSleep","heMood","heEnergy"].forEach(id => $("#" + id).addEventListener("change", () => { persist(); renderHealth(); }));
+      $("#heDate").addEventListener("change", (e) => { healthDate = e.target.value || todayStr(); renderHealth(); });
+      $("#wPlus").addEventListener("click", () => { const l = Object.assign(blankHealth(), state.healthLog[healthDate]||{}); l.water = Math.min(20, l.water + 1); state.healthLog[healthDate] = Object.assign(l, { workout: $("#heWorkout").value, duration: Number($("#heDuration").value)||0, sleep: Number($("#heSleep").value)||0, mood: $("#heMood").value, energy: $("#heEnergy").value }); save(); renderHealth(); });
+      $("#wMinus").addEventListener("click", () => { const l = Object.assign(blankHealth(), state.healthLog[healthDate]||{}); l.water = Math.max(0, l.water - 1); state.healthLog[healthDate] = Object.assign(l, { workout: $("#heWorkout").value, duration: Number($("#heDuration").value)||0, sleep: Number($("#heSleep").value)||0, mood: $("#heMood").value, energy: $("#heEnergy").value }); save(); renderHealth(); });
+      $("#mealForm").addEventListener("submit", (e) => {
+        e.preventDefault(); const fd = new FormData(e.target);
+        const text = String(fd.get("mtext")||"").trim(); if (!text){ toast("Add a meal description."); return; }
+        state.meals.push({ id: uid(), date: fd.get("mdate") || todayStr(), slot: fd.get("mslot"), text });
+        save(); renderHealth(); toast("Meal added.");
+      });
+      $$("#view-health [data-mealdel]").forEach(b => b.addEventListener("click", () => {
+        state.meals = state.meals.filter(m => m.id !== b.dataset.mealdel); save(); renderHealth();
+      }));
+    }
+
+    /* ---------- 13. LEARNING HUB ---------- */
+    let learnFilter = "All";
+    function renderLearning(){
+      const list = state.learning.filter(x => learnFilter === "All" || x.status === learnFilter);
+      $("#view-learning").innerHTML =
+        '<div class="section-head"><div><h1>📚 Learning Hub</h1><p class="muted">Courses, books and everything you\'re curious about — with progress you can see.</p></div>' +
+        '<button class="btn" type="button" id="addLearn">＋ Item</button></div>' +
+        '<div class="filters">' + ["All","Wishlist","In Progress","Reading","Watching","Listening","Done"].map(s =>
+          '<button type="button" data-lf="' + s + '" class="' + (learnFilter === s ? "active" : "") + '">' + s + '</button>').join("") + '</div>' +
+        (list.length ? '<div class="list">' + list.map(x =>
+          '<div class="item"><div class="grow"><div class="title">' + esc(x.title) + '</div>' +
+          '<div class="small muted"><span class="pill">' + esc(x.type) + '</span> <span class="pill">' + esc(x.status) + '</span>' +
+          (x.creator ? ' · ' + esc(x.creator) : '') + (x.link ? ' · <a href="' + esc(x.link) + '" target="_blank" rel="noopener">Open link ↗</a>' : '') + '</div>' +
+          '<div class="row" style="margin-top:.4rem"><span class="stepper"><button type="button" data-lminus="' + x.id + '" aria-label="One unit less">−</button></span>' +
+          '<span class="small">' + x.done + ' / ' + x.total + ' units</span>' +
+          '<span class="stepper"><button type="button" data-lplus="' + x.id + '" aria-label="One unit more">+</button></span></div>' +
+          '<div style="margin-top:.4rem">' + barHTML(x.done, x.total) + '</div></div>' +
+          '<button class="icon-btn" type="button" data-ledit="' + x.id + '" aria-label="Edit item">✏️</button>' +
+          '<button class="icon-btn" type="button" data-ldel="' + x.id + '" aria-label="Delete item">🗑️</button></div>').join("") + '</div>'
+        : '<div class="empty">Nothing here yet. Add a course or book to begin.</div>');
+      $("#addLearn").addEventListener("click", () => learnForm(null));
+      $$("#view-learning [data-lf]").forEach(b => b.addEventListener("click", () => { learnFilter = b.dataset.lf; renderLearning(); }));
+      $$("#view-learning [data-lplus]").forEach(b => b.addEventListener("click", () => { const x = state.learning.find(v => v.id === b.dataset.lplus); if (x){ x.done = Math.min(x.total, x.done + 1); save(); renderLearning(); } }));
+      $$("#view-learning [data-lminus]").forEach(b => b.addEventListener("click", () => { const x = state.learning.find(v => v.id === b.dataset.lminus); if (x){ x.done = Math.max(0, x.done - 1); save(); renderLearning(); } }));
+      $$("#view-learning [data-ledit]").forEach(b => b.addEventListener("click", () => learnForm(state.learning.find(x => x.id === b.dataset.ledit))));
+      $$("#view-learning [data-ldel]").forEach(b => b.addEventListener("click", () => {
+        const x = state.learning.find(v => v.id === b.dataset.ldel);
+        confirmDialog("Delete this item?", '"' + (x ? x.title : "") + '" will be removed.', "Delete", () => {
+          state.learning = state.learning.filter(v => v.id !== b.dataset.ldel); save(); renderLearning();
+        });
+      }));
+    }
+    function learnForm(x){
+      const isNew = !x; x = x || { title: "", type: "Book", status: "Wishlist", creator: "", total: 1, done: 0, link: "" };
+      openForm(isNew ? "＋ New Learning Item" : "Edit Item", [
+        { name: "title", label: "Title", type: "text", value: x.title, required: true },
+        { name: "type", label: "Type", type: "select", value: x.type, options: ["Course","Book","Video","Podcast","Article"].map(v => [v,v]) },
+        { name: "status", label: "Status", type: "select", value: x.status, options: ["Wishlist","In Progress","Reading","Watching","Listening","Done"].map(v => [v,v]) },
+        { name: "creator", label: "Creator / author", type: "text", value: x.creator },
+        { name: "total", label: "Total units (chapters, lessons…)", type: "number", value: x.total, min: 0, step: 1 },
+        { name: "done", label: "Units done", type: "number", value: x.done, min: 0, step: 1 },
+        { name: "link", label: "Link (optional)", type: "url", value: x.link, placeholder: "https://…" }
+      ], isNew ? "Add item" : "Save changes", (d) => {
+        if (!reqTitle(d) || !numOK(d, "total") || !numOK(d, "done")) return false;
+        const vals = { title: d.title.trim(), type: d.type, status: d.status, creator: d.creator.trim(), total: Number(d.total)||0, done: Math.min(Number(d.done)||0, Number(d.total)||0), link: d.link.trim() };
+        if (isNew) state.learning.push(Object.assign({ id: uid() }, vals)); else Object.assign(x, vals);
+        save(); renderLearning(); toast("Saved.");
+      });
+    }
+
+    /* ---------- 14. ROUTINES ---------- */
+    function routineChecked(r){ return r.checkedDate === todayStr() ? r.checked : []; }
+    function renderRoutines(){
+      const card = (key, title, icon) => {
+        const r = state.routines[key]; const checked = routineChecked(r);
+        const done = r.steps.filter(s => checked.includes(s.id)).length;
+        return '<div class="card"><div class="row-between"><h2>' + icon + ' ' + title + '</h2>' +
+          '<button class="btn ghost sm" type="button" data-rreset="' + key + '">Reset today</button></div>' +
+          '<p class="small muted">' + done + ' of ' + r.steps.length + ' steps done today</p>' + barHTML(done, r.steps.length) +
+          '<div class="list" style="margin-top:.7rem">' + r.steps.map((s, i) =>
+            '<div class="item"><input type="checkbox" data-rcheck="' + key + '|' + s.id + '"' + (checked.includes(s.id) ? " checked" : "") + ' aria-label="' + esc(s.text) + '" />' +
+            '<div class="grow" style="' + (checked.includes(s.id) ? 'text-decoration:line-through;color:var(--ink-soft)' : '') + '">' + esc(s.text) + '</div>' +
+            '<button class="icon-btn" type="button" data-rup="' + key + '|' + i + '" aria-label="Move up" ' + (i === 0 ? "disabled" : "") + '>↑</button>' +
+            '<button class="icon-btn" type="button" data-rdown="' + key + '|' + i + '" aria-label="Move down" ' + (i === r.steps.length-1 ? "disabled" : "") + '>↓</button>' +
+            '<button class="icon-btn" type="button" data-redit="' + key + '|' + s.id + '" aria-label="Edit step">✏️</button>' +
+            '<button class="icon-btn" type="button" data-rdel="' + key + '|' + s.id + '" aria-label="Delete step">🗑️</button></div>').join("") + '</div>' +
+          '<form class="row" data-radd="' + key + '" style="margin-top:.6rem"><input type="text" name="rtext" placeholder="Add a step…" aria-label="New step" /><button class="btn ghost sm" type="submit">Add step</button></form></div>';
+      };
+      $("#view-routines").innerHTML =
+        '<div class="section-head"><div><h1>🌅 Routines</h1><p class="muted">Bookend your day. Checkboxes reset automatically each morning.</p></div></div>' +
+        '<div class="grid grid-2">' + card("morning", "Morning routine", "🌅") + card("evening", "Evening routine", "🌙") + '</div>';
+      $$("#view-routines [data-rcheck]").forEach(c => c.addEventListener("change", () => {
+        const [key, sid] = c.dataset.rcheck.split("|"); const r = state.routines[key];
+        let checked = routineChecked(r).slice();
+        if (c.checked) checked.push(sid); else checked = checked.filter(x => x !== sid);
+        r.checked = checked; r.checkedDate = todayStr(); save(); renderRoutines();
+      }));
+      $$("#view-routines [data-rreset]").forEach(b => b.addEventListener("click", () => {
+        state.routines[b.dataset.rreset].checked = []; state.routines[b.dataset.rreset].checkedDate = todayStr(); save(); renderRoutines();
+      }));
+      $$("#view-routines [data-radd]").forEach(f => f.addEventListener("submit", (e) => {
+        e.preventDefault(); const text = new FormData(f).get("rtext").trim(); if (!text) return;
+        state.routines[f.dataset.radd].steps.push({ id: uid(), text }); save(); renderRoutines();
+      }));
+      const move = (key, i, dir) => { const arr = state.routines[key].steps; const j = i + dir; if (j < 0 || j >= arr.length) return; [arr[i], arr[j]] = [arr[j], arr[i]]; save(); renderRoutines(); };
+      $$("#view-routines [data-rup]").forEach(b => b.addEventListener("click", () => { const [k, i] = b.dataset.rup.split("|"); move(k, Number(i), -1); }));
+      $$("#view-routines [data-rdown]").forEach(b => b.addEventListener("click", () => { const [k, i] = b.dataset.rdown.split("|"); move(k, Number(i), 1); }));
+      $$("#view-routines [data-rdel]").forEach(b => b.addEventListener("click", () => {
+        const [k, sid] = b.dataset.rdel.split("|");
+        state.routines[k].steps = state.routines[k].steps.filter(s => s.id !== sid); save(); renderRoutines();
+      }));
+      $$("#view-routines [data-redit]").forEach(b => b.addEventListener("click", () => {
+        const [k, sid] = b.dataset.redit.split("|"); const step = state.routines[k].steps.find(s => s.id === sid);
+        openForm("Edit step", [{ name: "title", label: "Step", type: "text", value: step.text, required: true }], "Save", (d) => {
+          if (!reqTitle(d)) return false; step.text = d.title.trim(); save(); renderRoutines();
+        });
+      }));
+    }
+
+    /* ---------- 15. JOURNAL & GRATITUDE ---------- */
+    let journalSearch = "";
+    function renderJournal(){
+      const q = journalSearch.toLowerCase();
+      const list = state.journal.slice().sort((a,b) => a.date < b.date ? 1 : -1)
+        .filter(e => !q || (e.body + " " + e.gratitude + " " + e.type).toLowerCase().includes(q));
+      $("#view-journal").innerHTML =
+        '<div class="section-head"><div><h1>📔 Journal &amp; Gratitude</h1><p class="muted">A few honest lines a day. Future you will thank present you.</p></div>' +
+        '<button class="btn" type="button" id="addJournal">＋ Entry</button></div>' +
+        '<input type="search" id="jSearch" placeholder="Search entries…" value="' + esc(journalSearch) + '" aria-label="Search journal" style="margin-bottom:1rem" />' +
+        (list.length ? '<div class="list">' + list.map(e =>
+          '<div class="item"><div class="grow"><div class="title">' + fmtDate(e.date) + ' <span class="pill">' + esc(e.type) + '</span>' + (e.mood ? ' <span class="pill done">' + esc(e.mood) + '</span>' : '') + '</div>' +
+          (e.gratitude ? '<p><strong>🙏 Grateful for:</strong><br />' + esc(e.gratitude).replace(/\n/g, "<br />") + '</p>' : '') +
+          (e.body ? '<p>' + esc(e.body).replace(/\n/g, "<br />") + '</p>' : '') + '</div>' +
+          '<button class="icon-btn" type="button" data-jedit="' + e.id + '" aria-label="Edit entry">✏️</button>' +
+          '<button class="icon-btn" type="button" data-jdel="' + e.id + '" aria-label="Delete entry">🗑️</button></div>').join("") + '</div>'
+        : '<div class="empty">' + (q ? "No entries match your search." : "No entries yet — write your first one today.") + '</div>');
+      $("#addJournal").addEventListener("click", () => journalForm(null));
+      $("#jSearch").addEventListener("input", (e) => { journalSearch = e.target.value; const pos = e.target.selectionStart; renderJournal(); const n = $("#jSearch"); n.focus(); n.setSelectionRange(pos, pos); });
+      $$("#view-journal [data-jedit]").forEach(b => b.addEventListener("click", () => journalForm(state.journal.find(x => x.id === b.dataset.jedit))));
+      $$("#view-journal [data-jdel]").forEach(b => b.addEventListener("click", () => {
+        confirmDialog("Delete this entry?", "This journal entry will be removed.", "Delete entry", () => {
+          state.journal = state.journal.filter(x => x.id !== b.dataset.jdel); save(); renderJournal();
+        });
+      }));
+    }
+    function journalForm(e){
+      const isNew = !e; e = e || { date: todayStr(), type: "Daily", mood: "Good", gratitude: "", body: "" };
+      openForm(isNew ? "＋ New Journal Entry" : "Edit Entry", [
+        { name: "date", label: "Date", type: "date", value: e.date },
+        { name: "type", label: "Type", type: "select", value: e.type, options: ["Daily","Gratitude","Reflection","Brain Dump"].map(v => [v,v]) },
+        { name: "mood", label: "Mood", type: "select", value: e.mood, options: ["Great","Good","Okay","Low","Stressed"].map(v => [v,v]) },
+        { name: "gratitude", label: "Gratitude (one per line)", type: "textarea", value: e.gratitude, placeholder: "Three small good things…" },
+        { name: "title", label: "Entry", type: "textarea", value: e.body, placeholder: "Dear diary…" }
+      ], isNew ? "Save entry" : "Save changes", (d) => {
+        const vals = { date: d.date || todayStr(), type: d.type, mood: d.mood, gratitude: d.gratitude, body: d.title };
+        if (isNew) state.journal.push(Object.assign({ id: uid() }, vals)); else Object.assign(e, vals);
+        save(); RENDER[currentView](); toast("Entry saved.");
+      });
+    }
+
+    /* ---------- 16. SECOND BRAIN ---------- */
+    let brainSearch = "", brainType = "All", brainStatus = "All", brainTag = "";
+    function renderBrain(){
+      const q = brainSearch.toLowerCase(), tg = brainTag.toLowerCase();
+      const staleCut = addDays(todayStr(), -7);
+      const list = state.notes.slice().sort((a,b) => a.created < b.created ? 1 : -1).filter(n =>
+        (brainType === "All" || n.type === brainType) &&
+        (brainStatus === "All" || n.status === brainStatus) &&
+        (!tg || (n.tags||"").toLowerCase().includes(tg)) &&
+        (!q || (n.title + " " + n.body + " " + n.tags).toLowerCase().includes(q)));
+      $("#view-brain").innerHTML =
+        '<div class="section-head"><div><h1>🧠 Second Brain</h1><p class="muted">Capture everything in the inbox, file what matters, let the rest rest.</p></div>' +
+        '<button class="btn" type="button" id="addNote">＋ Note</button></div>' +
+        '<form class="row card" id="captureForm" style="margin-bottom:1rem"><input type="text" name="ctitle" placeholder="⚡ Quick capture — type an idea and press Add…" aria-label="Quick capture" style="flex:1;min-width:200px" />' +
+        '<button class="btn sage" type="submit">Capture to Inbox</button></form>' +
+        '<div class="row" style="margin-bottom:1rem"><input type="search" id="bSearch" placeholder="Search notes…" value="' + esc(brainSearch) + '" aria-label="Search notes" style="flex:1;min-width:150px" />' +
+        '<select id="bType" style="width:auto" aria-label="Filter by type"><option>All</option>' + ["Note","Resource","Idea","Quote"].map(v => '<option' + (brainType === v ? " selected" : "") + '>' + v + '</option>').join("") + '</select>' +
+        '<select id="bStatus" style="width:auto" aria-label="Filter by status"><option>All</option>' + ["Inbox","Filed","Archived"].map(v => '<option' + (brainStatus === v ? " selected" : "") + '>' + v + '</option>').join("") + '</select>' +
+        '<input type="text" id="bTag" placeholder="Filter by tag" value="' + esc(brainTag) + '" aria-label="Filter by tag" style="width:140px" /></div>' +
+        (list.length ? '<div class="list">' + list.map(n => {
+          const stale = n.status === "Inbox" && n.created < staleCut;
+          return '<div class="item"><div class="grow"><div class="title">' + esc(n.title) + '</div>' +
+          '<div class="small muted"><span class="pill">' + esc(n.type) + '</span> <span class="pill">' + esc(n.status) + '</span> ' +
+          (n.tags ? n.tags.split(",").map(tg2 => '<span class="tagchip">#' + esc(tg2.trim()) + '</span>').join(" ") : "") +
+          (stale ? ' <span class="pill med">🕰 In inbox over 7 days — file or archive?</span>' : '') + '</div>' +
+          (n.body ? '<p>' + esc(n.body).replace(/\n/g, "<br />") + '</p>' : '') +
+          (n.link ? '<p class="small"><a href="' + esc(n.link) + '" target="_blank" rel="noopener">Open link ↗</a></p>' : '') + '</div>' +
+          '<button class="icon-btn" type="button" data-nedit="' + n.id + '" aria-label="Edit note">✏️</button>' +
+          '<button class="icon-btn" type="button" data-ndel="' + n.id + '" aria-label="Delete note">🗑️</button></div>';
+        }).join("") + '</div>' : '<div class="empty">No notes match. Capture something above, or clear a filter.</div>');
+      $("#addNote").addEventListener("click", () => noteForm(null));
+      $("#captureForm").addEventListener("submit", (e) => {
+        e.preventDefault(); const title = new FormData(e.target).get("ctitle").trim(); if (!title){ toast("Type something to capture first."); return; }
+        state.notes.push({ id: uid(), title, type: "Idea", status: "Inbox", tags: "", body: "", link: "", created: todayStr() });
+        save(); renderBrain(); toast("Captured to Inbox.");
+      });
+      const keepFocus = (id, val, pos) => { const n = $(id); if (n){ n.focus(); if (pos != null && n.setSelectionRange) n.setSelectionRange(pos, pos); } };
+      $("#bSearch").addEventListener("input", (e) => { brainSearch = e.target.value; const p = e.target.selectionStart; renderBrain(); keepFocus("#bSearch", brainSearch, p); });
+      $("#bTag").addEventListener("input", (e) => { brainTag = e.target.value; const p = e.target.selectionStart; renderBrain(); keepFocus("#bTag", brainTag, p); });
+      $("#bType").addEventListener("change", (e) => { brainType = e.target.value; renderBrain(); });
+      $("#bStatus").addEventListener("change", (e) => { brainStatus = e.target.value; renderBrain(); });
+      $$("#view-brain [data-nedit]").forEach(b => b.addEventListener("click", () => noteForm(state.notes.find(x => x.id === b.dataset.nedit))));
+      $$("#view-brain [data-ndel]").forEach(b => b.addEventListener("click", () => {
+        const n = state.notes.find(x => x.id === b.dataset.ndel);
+        confirmDialog("Delete this note?", '"' + (n ? n.title : "") + '" will be removed.', "Delete note", () => {
+          state.notes = state.notes.filter(x => x.id !== b.dataset.ndel); save(); renderBrain();
+        });
+      }));
+    }
+    function noteForm(n){
+      const isNew = !n; n = n || { title: "", type: "Note", status: "Inbox", tags: "", body: "", link: "" };
+      openForm(isNew ? "＋ New Note" : "Edit Note", [
+        { name: "title", label: "Title", type: "text", value: n.title, required: true },
+        { name: "type", label: "Type", type: "select", value: n.type, options: ["Note","Resource","Idea","Quote"].map(v => [v,v]) },
+        { name: "status", label: "Status", type: "select", value: n.status, options: ["Inbox","Filed","Archived"].map(v => [v,v]) },
+        { name: "tags", label: "Tags (comma-separated)", type: "text", value: n.tags, placeholder: "home, ideas" },
+        { name: "body", label: "Note", type: "textarea", value: n.body },
+        { name: "link", label: "Link (optional)", type: "url", value: n.link, placeholder: "https://…" }
+      ], isNew ? "Add note" : "Save changes", (d) => {
+        if (!reqTitle(d)) return false;
+        const vals = { title: d.title.trim(), type: d.type, status: d.status, tags: d.tags, body: d.body, link: d.link.trim() };
+        if (isNew) state.notes.push(Object.assign({ id: uid(), created: todayStr() }, vals)); else Object.assign(n, vals);
+        save(); RENDER[currentView](); toast("Note saved.");
+      });
+    }
+
+    /* ---------- 17. SETTINGS & DATA ---------- */
+    function renderSettings(){
+      $("#view-settings").innerHTML =
+        '<div class="section-head"><div><h1>⚙️ Settings &amp; Data</h1><p class="muted">Your planner, your data. Everything is stored only in this browser, on this device.</p></div></div>' +
+        '<div class="grid grid-2">' +
+        '<div class="card"><h2>🎨 Preferences</h2>' +
+          '<label class="field"><span>Currency</span><select id="setCurrency">' +
+            [["$","$ — US Dollar"],["£","£ — British Pound"],["€","€ — Euro"]].map(o => '<option value="' + o[0] + '"' + (state.settings.currency === o[0] ? " selected" : "") + '>' + o[1] + '</option>').join("") + '</select></label>' +
+          '<label class="row"><input type="checkbox" id="setDark"' + (state.settings.dark ? " checked" : "") + ' /> Dark mode</label>' +
+          '<p class="small muted">Dark mode uses deep cocoa surfaces with the same warm accents.</p></div>' +
+        '<div class="card"><h2>💾 Your data</h2>' +
+          '<p class="small">Data lives only in this browser on this device (localStorage). It does not sync. <strong>Export a backup</strong> to move devices or keep a safe copy, and import it on the other device.</p>' +
+          '<div class="list" style="margin-top:.8rem">' +
+          '<button class="btn sage" type="button" id="btnExport">⬇ Export backup (JSON)</button>' +
+          '<button class="btn ghost" type="button" id="btnImport">⬆ Import backup…</button>' +
+          '<button class="btn ghost" type="button" id="btnReset">↺ Reset to sample data</button>' +
+          '<button class="btn danger" type="button" id="btnClear">🗑 Clear all data</button></div>' +
+          '<p class="small muted" style="margin-top:.8rem">Hosting Loomy yourself? Just put this single HTML file on any static host — GitHub Pages, Cloudflare Pages, Netlify — and share the link. Every visitor gets their own private planner in their own browser.</p></div>' +
+        '</div>';
+      $("#setCurrency").addEventListener("change", (e) => { state.settings.currency = e.target.value; save(); toast("Currency set to " + e.target.value); });
+      $("#setDark").addEventListener("change", (e) => setDark(e.target.checked));
+      $("#btnExport").addEventListener("click", exportData);
+      $("#btnImport").addEventListener("click", () => $("#importFile").click());
+      $("#btnReset").addEventListener("click", () => confirmDialog("Reset to sample data?", "Your current data will be replaced by the original sample data.", "Reset", () => {
+        state = seedState(); save(); applyTheme(); renderBanner(); showView("dashboard"); toast("Sample data restored.");
+      }));
+      $("#btnClear").addEventListener("click", () => confirmDialog("Clear all data?", "Everything will be deleted, leaving an empty planner. This cannot be undone — export a backup first if unsure.", "Clear everything", () => {
+        state = emptyState(); save(); applyTheme(); renderBanner(); showView("dashboard"); toast("Planner cleared. Start fresh!");
+      }));
+    }
+    function exportData(){
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "loomy-planner-backup-" + todayStr() + ".json";
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+      toast("Backup downloaded.");
+    }
+    $("#importFile").addEventListener("change", (e) => {
+      const file = e.target.files[0]; e.target.value = "";
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(reader.result);
+          if (!parsed || parsed.version !== 1 || !Array.isArray(parsed.tasks) || !Array.isArray(parsed.habits) || !parsed.settings) throw new Error("shape");
+          confirmDialog("Import this backup?", "It will replace ALL current data in this browser.", "Import & replace", () => {
+            state = parsed; save(); applyTheme(); renderBanner(); showView("dashboard"); toast("Backup imported.");
+          });
+        } catch(err){ toast("That file doesn't look like a Loomy backup."); }
+      };
+      reader.readAsText(file);
+    });
+
+    /* ---------- theme ---------- */
+    function setDark(on){
+      state.settings.dark = !!on; save(); applyTheme();
+    }
+    function applyTheme(){
+      document.documentElement.setAttribute("data-theme", state.settings.dark ? "dark" : "light");
+      $("#themeBtn").textContent = state.settings.dark ? "☀️ Light mode" : "🌙 Dark mode";
+    }
+    $("#themeBtn").addEventListener("click", () => setDark(!state.settings.dark));
+
+    /* ---------- 18. PRINT VIEWS ---------- */
+    function doPrint(html){ $("#printArea").innerHTML = html; window.print(); }
+    function printDaily(){
+      const t = plannerDate; const plan = state.dailyPlans[t] || { focus: "", top3: ["","",""] };
+      const tasks = state.tasks.filter(x => x.due === t);
+      doPrint('<h1>🌸 Loomy — Daily Plan</h1><p>' + fmtDateLong(t) + '</p>' +
+        '<h2>Focus</h2><p>' + (esc(plan.focus) || "—") + '</p>' +
+        '<h2>Top 3</h2><table>' + plan.top3.map((x,i) => '<tr><td style="width:30px">' + (i+1) + '</td><td>' + (esc(x) || "&nbsp;") + '</td></tr>').join("") + '</table>' +
+        '<h2>Tasks</h2><table>' + (tasks.length ? tasks.map(x => '<tr><td style="width:26px"><span class="check' + (x.status === "Done" ? " on" : "") + '"></span></td><td>' + esc(x.title) + '</td><td>' + esc(x.priority) + '</td></tr>').join("") : '<tr><td>No tasks due.</td></tr>') + '</table>' +
+        '<h2>Habits</h2><table>' + state.habits.map(x => '<tr><td style="width:26px"><span class="check' + ((state.habitLog[t]||{})[x.id] ? " on" : "") + '"></span></td><td>' + esc(x.name) + '</td></tr>').join("") + '</table>' +
+        '<h2>Notes</h2><p style="border:1px solid #B8A99A;min-height:90pt;border-radius:6pt"></p>');
+    }
+    function printHabits(){
+      const t = todayStr(); const days = Array.from({length:7}, (_,i) => addDays(t, i-6));
+      doPrint('<h1>🌿 Loomy — Habit Week</h1><p>' + fmtDate(days[0]) + ' – ' + fmtDate(days[6]) + '</p>' +
+        '<table><tr><th>Habit</th>' + days.map(d => '<th>' + parseD(d).toLocaleDateString(undefined,{weekday:"short"}) + ' ' + parseD(d).getDate() + '</th>').join("") + '<th>Streak</th></tr>' +
+        state.habits.map(x => '<tr><td>' + esc(x.name) + '</td>' + days.map(d => '<td><span class="check' + ((state.habitLog[d]||{})[x.id] ? " on" : "") + '"></span></td>').join("") + '<td>' + habitStreak(x.id) + '</td></tr>').join("") + '</table>');
+    }
+    function printBudget(){
+      const mk = thisMonth();
+      const tx = state.transactions.filter(x => monthKey(x.date) === mk);
+      const inc = tx.filter(x => x.type === "Income").reduce((s,x) => s + (+x.amount||0), 0);
+      const exp = tx.filter(x => x.type === "Expense").reduce((s,x) => s + (+x.amount||0), 0);
+      doPrint('<h1>💰 Loomy — Monthly Budget</h1><p>' + parseD(mk + "-01").toLocaleDateString(undefined,{month:"long", year:"numeric"}) + '</p>' +
+        '<table><tr><th>Category</th><th>Budget</th><th>Spent</th><th>Remaining</th><th style="width:30%">Progress</th></tr>' +
+        state.categories.map(c => { const s = catSpent(c.id, mk); const p = c.limit ? Math.min(100, Math.round(s/c.limit*100)) : 0;
+          return '<tr><td>' + esc(c.name) + '</td><td>' + money(c.limit) + '</td><td>' + money(s) + '</td><td>' + money(Math.max(0, c.limit - s)) + '</td><td><div class="pbar"><div style="width:' + p + '%"></div></div></td></tr>'; }).join("") +
+        '<tr><th>Totals</th><th></th><th>' + money(exp) + '</th><th>Income: ' + money(inc) + '</th><th></th></tr></table>' +
+        '<h2>Savings goals</h2><table>' + state.savingsGoals.map(g => '<tr><td>' + esc(g.name) + '</td><td>' + money(goalSaved(g)) + ' of ' + money(g.target) + '</td></tr>').join("") + '</table>');
+    }
+
+    /* ---------- RENDER MAP & INIT ---------- */
+    const RENDER = {
+      dashboard: renderDashboard, planner: renderPlanner, tasks: renderTasks, habits: renderHabits,
+      goals: renderGoals, finance: renderFinance, health: renderHealth, learning: renderLearning,
+      routines: renderRoutines, journal: renderJournal, brain: renderBrain, settings: renderSettings
+    };
+    applyTheme();
+    renderBanner();
+    showView("dashboard");
+    </script>
+  </body>
+</html>
